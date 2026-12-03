@@ -338,6 +338,7 @@ export const register: Register = (on, options) => {
         };
       }
       case "reload":
+        tokens.clear();
         return { text: `已從 store 讀回 ${await boot($)} 個專案並重啟輪詢` };
       case "refresh":
         await pollAll($);
