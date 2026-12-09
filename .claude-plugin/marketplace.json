@@ -26,7 +26,7 @@
     {
       "name": "claylee-openspec",
       "source": "./plugins/claylee-openspec",
-      "description": "OpenSpec + Superpowers workflow injection. Conditionally injects workflow docs when project has openspec/ directory or .claude/openspec-enabled marker. Includes the retro-doc-sync and ship skills.",
+      "description": "OpenSpec workflow injection (no Superpowers docs; OpenSpec is the only document record). Conditionally injects workflow docs when project has openspec/ directory or .claude/openspec-enabled marker. Includes the retro-doc-sync and ship skills.",
       "version": "0.6.0"
     },
     {

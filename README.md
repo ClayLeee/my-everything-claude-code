@@ -122,7 +122,7 @@ Injected into every session by a SessionStart hook (provided by **claylee-core**
 
 ### Skills
 
-- **retro-doc-sync** — Backfill OpenSpec specs, Superpowers docs and tests for an MR, branch or commit range someone already merged, without touching production code
+- **retro-doc-sync** — Backfill OpenSpec specs and tests for an MR, branch or commit range someone already merged, without touching production code
 - **ship** — Close out a task in one go: align docs and tests with the code, archive the OpenSpec change, run push-checks (fixing lint/format/type/test failures, up to 3 rounds), commit this session's work split by feature, push, and remove the session's worktrees. Invoking it is the push approval
 - **e2e-testing** — Playwright E2E testing patterns, POM examples, flaky test strategies, multi-role auth. Includes scaffold script (BasePage, config, auth, error-utils templates) and report generator script for automated markdown reports
 

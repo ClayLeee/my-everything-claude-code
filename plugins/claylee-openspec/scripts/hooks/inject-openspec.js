@@ -16,18 +16,21 @@
  * Silently skips otherwise.
  */
 
-const fs = require('fs');
-const path = require('path');
-const { execSync } = require('child_process');
+const fs = require("fs");
+const path = require("path");
+const { execSync } = require("child_process");
 
-const CONFIG_DIR = path.resolve(__dirname, '..', '..', 'config');
-const SUMMARY_FILE = path.join(CONFIG_DIR, 'openspec-superpowers-workflow.summary.md');
-const FULL_DOC = path.join(CONFIG_DIR, 'openspec-superpowers-workflow.md');
+const CONFIG_DIR = path.resolve(__dirname, "..", "..", "config");
+const SUMMARY_FILE = path.join(CONFIG_DIR, "openspec-workflow.summary.md");
+const FULL_DOC = path.join(CONFIG_DIR, "openspec-workflow.md");
 const CONTEXT_CAP = 10000;
 
 function getProjectRoot() {
   try {
-    return execSync('git rev-parse --show-toplevel', { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
+    return execSync("git rev-parse --show-toplevel", {
+      encoding: "utf8",
+      stdio: ["pipe", "pipe", "pipe"],
+    }).trim();
   } catch (_e) {
     return process.cwd();
   }
@@ -35,16 +38,18 @@ function getProjectRoot() {
 
 function isOpenSpecEnabled(projectRoot) {
   return (
-    fs.existsSync(path.join(projectRoot, 'openspec')) ||
-    fs.existsSync(path.join(projectRoot, '.claude', 'openspec-enabled'))
+    fs.existsSync(path.join(projectRoot, "openspec")) ||
+    fs.existsSync(path.join(projectRoot, ".claude", "openspec-enabled"))
   );
 }
 
-let data = '';
-process.stdin.setEncoding('utf8');
-process.stdin.on('data', chunk => { data += chunk; });
+let data = "";
+process.stdin.setEncoding("utf8");
+process.stdin.on("data", (chunk) => {
+  data += chunk;
+});
 
-process.stdin.on('end', () => {
+process.stdin.on("end", () => {
   try {
     const projectRoot = getProjectRoot();
 
@@ -58,7 +63,7 @@ process.stdin.on('end', () => {
       return;
     }
 
-    const summary = fs.readFileSync(SUMMARY_FILE, 'utf8').trim();
+    const summary = fs.readFileSync(SUMMARY_FILE, "utf8").trim();
 
     if (!summary) {
       console.log(data);
@@ -66,20 +71,24 @@ process.stdin.on('end', () => {
     }
 
     const pointer = fs.existsSync(FULL_DOC)
-      ? `\n\nThe full workflow doc (phase tables, Phase 2 mapping, Phase 5/6 checklists, retro-doc flow) is at ${FULL_DOC.replace(/\\/g, '/')} — read it when a phase's details matter.`
-      : '';
+      ? `\n\nThe full workflow doc (phase tables, Phase 2 mapping, Phase 5/6 checklists, retro-doc flow) is at ${FULL_DOC.replace(/\\/g, "/")} — read it when a phase's details matter.`
+      : "";
     const content = summary + pointer;
 
     if (content.length > CONTEXT_CAP) {
-      process.stderr.write(`inject-openspec: summary is ${content.length} chars; Claude Code truncates additionalContext over ${CONTEXT_CAP}\n`);
+      process.stderr.write(
+        `inject-openspec: summary is ${content.length} chars; Claude Code truncates additionalContext over ${CONTEXT_CAP}\n`,
+      );
     }
 
-    console.log(JSON.stringify({
-      hookSpecificOutput: {
-        hookEventName: 'SessionStart',
-        additionalContext: content
-      }
-    }));
+    console.log(
+      JSON.stringify({
+        hookSpecificOutput: {
+          hookEventName: "SessionStart",
+          additionalContext: content,
+        },
+      }),
+    );
   } catch (_e) {
     console.log(data);
   }
