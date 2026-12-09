@@ -16,6 +16,13 @@ type Repo = {
   // Uncommitted tracked changes and untracked files, seen only when comparing the working tree.
   uncommitted?: string[];
   untracked?: string[];
+  // The upstream commit `@{upstream}` resolves to; undefined means none.
+  upstream?: string;
+  // "a b" pairs where commit a is an ancestor of b.
+  ancestors?: string[];
+  // Files `git diff --name-only a b` lists, keyed "a b".
+  diffs?: Record<string, string[]>;
+  branch?: string;
 };
 
 // Enough of git's glob pathspec for the patterns these tests use.
@@ -87,6 +94,22 @@ function engine(on: On, repo: Repo) {
     }
     if (args.startsWith("git ls-files --others --exclude-standard -- . "))
       return listed(repo.untracked ?? []);
+    const failed = { value: { ...ok("").value, exitCode: 1 } };
+    if (args === "git rev-parse @{upstream}") {
+      if (repo.upstream === undefined) throw new Error("no upstream configured");
+      return ok(`${repo.upstream}\n`);
+    }
+    if (args === "git branch --show-current") return ok(`${repo.branch ?? "develop"}\n`);
+    if (args.startsWith("git merge-base --is-ancestor ")) {
+      const pair = event.argv.slice(3).join(" ");
+      return (repo.ancestors ?? []).includes(pair) ? ok("") : failed;
+    }
+    if (args.startsWith("git diff --name-only ") && !args.includes("@{upstream}")) {
+      const [from, to, separator, ...only] = event.argv.slice(3);
+      const files = repo.diffs?.[`${from} ${to}`] ?? [];
+      const kept = separator === "--" ? files.filter((file) => only.includes(file)) : files;
+      return ok(kept.map((file) => `${file}\n`).join(""));
+    }
     if (event.argv[0] === "cmd") {
       const check = event.argv[event.argv.length - 1] ?? "";
       repo.shell?.push(check);
@@ -200,7 +223,13 @@ test("checks that passed on uncommitted work still count once it is committed", 
 });
 
 test("checks run before a new file is added still count once a commit adds it", async ($, on) => {
-  const repo: Repo = { headTree: "t1", workTree: "t2", untracked: ["src/new.ts"], config, shell: [] };
+  const repo: Repo = {
+    headTree: "t1",
+    workTree: "t2",
+    untracked: ["src/new.ts"],
+    config,
+    shell: [],
+  };
   engine(on, repo);
   expect(await callTool($)).toContain("2 項全部通過");
   // git add -A && git commit: the new file is in HEAD and nothing is left untracked.
@@ -484,4 +513,84 @@ test("/push-checks with no argument shows the status", async ($, on) => {
   engine(on, { headTree: "t1", workTree: "t1", config });
   const result = await run($, "");
   expect(result.text).toContain("✗ pnpm lint");
+});
+
+// Checks pass on t2 with the upstream at u1; the session commits t2, the push is rejected, and a
+// pull --rebase brings u2, leaving HEAD's tree t3. This session's own change is src/a.ts.
+const pulled = (overrides: Partial<Repo> = {}): Repo => ({
+  headTree: "t1",
+  workTree: "t2",
+  config,
+  upstream: "u1",
+  ancestors: ["u1 u2", "u2 HEAD"],
+  diffs: { "u2 HEAD": ["src/a.ts"], "u1 u2": ["src/b.ts"], "t2 HEAD": [] },
+  ...overrides,
+});
+const pull = (repo: Repo) => {
+  repo.upstream = "u2";
+  repo.headTree = "t3";
+  repo.workTree = "t3";
+};
+
+test("a pull whose commits touch none of this session's files keeps the earlier pass", async ($, on) => {
+  const repo = pulled();
+  const { screen } = engine(on, repo);
+  await $.tool.call({ tool: "Bash", command: "pnpm lint && pnpm test" });
+  pull(repo);
+  const ran = await $.tool.call({ tool: "Bash", command: "git push" });
+  expect(ran.deny).toBeUndefined();
+  expect(screen.toasts.at(-1)).toContain("upstream");
+});
+
+test("a pull whose commits touch a file this session changed needs a fresh run", async ($, on) => {
+  const repo = pulled({ diffs: { "u2 HEAD": ["src/a.ts"], "u1 u2": ["src/a.ts"], "t2 HEAD": [] } });
+  engine(on, repo);
+  await $.tool.call({ tool: "Bash", command: "pnpm lint && pnpm test" });
+  pull(repo);
+  const ran = await $.tool.call({ tool: "Bash", command: "git push" });
+  expect(ran.deny).toContain("pnpm lint");
+});
+
+test("an edit to this session's files after the pull needs a fresh run", async ($, on) => {
+  const repo = pulled({
+    diffs: { "u2 HEAD": ["src/a.ts"], "u1 u2": ["src/b.ts"], "t2 HEAD": ["src/a.ts"] },
+  });
+  engine(on, repo);
+  await $.tool.call({ tool: "Bash", command: "pnpm lint && pnpm test" });
+  pull(repo);
+  const ran = await $.tool.call({ tool: "Bash", command: "git push" });
+  expect(ran.deny).toContain("pnpm lint");
+});
+
+test("the push-checks tool runs nothing when the checks already passed on this tree", async ($, on) => {
+  const repo: Repo = { headTree: "t1", workTree: "t2", config, shell: [] };
+  engine(on, repo);
+  await callTool($);
+  repo.shell = [];
+  expect(await callTool($)).toContain("已經通過");
+  expect(repo.shell).toEqual([]);
+});
+
+const wikiConfig = JSON.stringify({
+  checks: ["pnpm lint", "pnpm exec tsc -b"],
+  expectedFailures: { "feature/llm-wiki*": ["pnpm exec tsc -b"] },
+});
+
+test("on a branch listed in expectedFailures those checks are neither run nor required", async ($, on) => {
+  const repo: Repo = {
+    headTree: "t1",
+    workTree: "t1",
+    config: wikiConfig,
+    branch: "feature/llm-wiki-assistant",
+    shell: [],
+  };
+  engine(on, repo);
+  const text = await callTool($);
+  expect(repo.shell).toEqual(["pnpm lint"]);
+  expect(text).toContain("預期失敗");
+  const wiki = await $.tool.call({ tool: "Bash", command: "git push" });
+  expect(wiki.deny).toBeUndefined();
+  repo.branch = "develop";
+  const develop = await $.tool.call({ tool: "Bash", command: "git push" });
+  expect(develop.deny).toContain("pnpm exec tsc -b");
 });

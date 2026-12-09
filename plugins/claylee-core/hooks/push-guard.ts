@@ -25,13 +25,40 @@ async function git(
   }
 }
 
-async function checksOf($: $, top: string): Promise<string[] | null> {
+type Plan = { checks: string[]; skipped: string[] };
+
+const globRegExp = (glob: string) =>
+  new RegExp(
+    `^${glob
+      .replace(/[.+^${}()|[\]\\]/g, "\\$&")
+      .replace(/\*\*/g, "\u0000")
+      .replace(/\*/g, "[^/]*")
+      .replace(/\u0000/g, ".*")}$`,
+  );
+
+// The checks this branch must pass. expectedFailures maps branch globs to checks known to fail
+// there (a branch depending on an unpublished package); on a matching branch they are not run
+// and not required.
+async function planOf($: $, top: string): Promise<Plan | null> {
+  let parsed: { checks?: unknown; expectedFailures?: unknown };
   try {
-    const parsed = JSON.parse(await $.fs.read(`${top}/${CONFIG}`)) as { checks?: unknown };
-    return Array.isArray(parsed.checks) ? parsed.checks.map(String) : null;
+    parsed = JSON.parse(await $.fs.read(`${top}/${CONFIG}`)) as typeof parsed;
   } catch {
     return null;
   }
+  if (!Array.isArray(parsed.checks)) return null;
+  const checks = parsed.checks.map(String);
+  const expected =
+    parsed.expectedFailures && typeof parsed.expectedFailures === "object"
+      ? Object.entries(parsed.expectedFailures as Record<string, unknown>)
+      : [];
+  if (expected.length === 0) return { checks, skipped: [] };
+  const branch = await git($, top, ["branch", "--show-current"]);
+  const skipped = expected
+    .filter(([pattern, list]) => branch && Array.isArray(list) && globRegExp(pattern).test(branch))
+    .flatMap(([, list]) => (list as unknown[]).map(String))
+    .filter((check) => checks.includes(check));
+  return { checks: checks.filter((check) => !skipped.includes(check)), skipped };
 }
 
 async function skipsOf($: $, top: string): Promise<string[]> {
@@ -84,6 +111,50 @@ async function passedOf($: $, top: string): Promise<Passed> {
   return ((await $.store.get(storeKey(top))) as Passed | undefined) ?? {};
 }
 
+// Each passing tree remembers the upstream commit it was checked against, so a later pull can be
+// told apart from an edit.
+const basesKey = (top: string) => `bases:${top}`;
+
+async function recordPass($: $, top: string, tree: string, checks: string[]): Promise<void> {
+  const passed = await passedOf($, top);
+  for (const check of checks) passed[check] = tree;
+  await $.store.set(storeKey(top), passed);
+  const upstream = await git($, top, ["rev-parse", "@{upstream}"]);
+  if (!upstream) return;
+  const bases = ((await $.store.get(basesKey(top))) as Record<string, string> | undefined) ?? {};
+  bases[tree] = upstream;
+  await $.store.set(basesKey(top), bases);
+}
+
+const fileList = (text: string) => text.split("\n").filter(Boolean);
+
+// A pull after the checks moves only the base: the pass still counts when the upstream commits it
+// brought touch none of this session's files and those files are exactly as they were checked.
+// How the two combine is left to CI.
+async function rebasedPass($: $, top: string, passed: Passed, missing: string[]) {
+  const upstream = await git($, top, ["rev-parse", "@{upstream}"]);
+  if (!upstream) return false;
+  const bases = ((await $.store.get(basesKey(top))) as Record<string, string> | undefined) ?? {};
+  for (const tree of new Set(missing.map((check) => passed[check]))) {
+    const base = tree ? bases[tree] : undefined;
+    if (!tree || !base || base === upstream) return false;
+    if ((await git($, top, ["merge-base", "--is-ancestor", base, upstream])) === null) return false;
+    if ((await git($, top, ["merge-base", "--is-ancestor", upstream, "HEAD"])) === null)
+      return false;
+    const own = await git($, top, ["diff", "--name-only", upstream, "HEAD"]);
+    const theirs = await git($, top, ["diff", "--name-only", base, upstream]);
+    if (own === null || theirs === null) return false;
+    const ownFiles = fileList(own);
+    const theirFiles = fileList(theirs);
+    if (ownFiles.some((file) => theirFiles.includes(file))) return false;
+    if (ownFiles.length > 0) {
+      const changed = await git($, top, ["diff", "--name-only", tree, "HEAD", "--", ...ownFiles]);
+      if (changed !== "") return false;
+    }
+  }
+  return true;
+}
+
 // A check counts as a whole && part, or (where pipefail can be set) as the first stage of a pipe.
 function ranChecks(command: string, checks: string[], pipes: boolean): string[] {
   if (/;|\|\|/.test(command) || (!pipes && command.includes("|"))) return [];
@@ -124,8 +195,11 @@ async function passesOf($: $, top: string, checks: string[]) {
   const missing = checks.filter(
     (check) => head === null || (passed[check] !== head && passed[check] !== now),
   );
+  if (head !== null && missing.length > 0 && (await rebasedPass($, top, passed, missing))) {
+    return { missing: [], onWorkTree: false, rebased: true };
+  }
   const onWorkTree = missing.length === 0 && checks.some((check) => passed[check] !== head);
-  return { missing, onWorkTree };
+  return { missing, onWorkTree, rebased: false };
 }
 
 async function missingFor($: $, top: string, checks: string[]): Promise<string[]> {
@@ -143,9 +217,17 @@ async function guard<R extends ToolCallResult<string>>(
   if (push) {
     const dir = push[1] ? unquote(push[1]) : await dirOf($, command, push.index);
     const top = await git($, dir, ["rev-parse", "--show-toplevel"]);
-    const checks = top ? await checksOf($, top) : null;
-    if (top && checks) {
-      const { missing, onWorkTree } = await passesOf($, top, checks);
+    const plan = top ? await planOf($, top) : null;
+    if (top && plan) {
+      const { missing, onWorkTree, rebased } = await passesOf($, top, plan.checks);
+      if (plan.skipped.length > 0) {
+        $.ui.toast(`push-guard：這個分支預期 ${plan.skipped.join("、")} 會失敗，不要求通過。`);
+      }
+      if (rebased) {
+        $.ui.toast(
+          "push-guard：upstream 有新 commit，但沒有動到這次修改的檔案，沿用 pull 前的檢查結果（合併後的組合交給 CI）。",
+        );
+      }
       if (onWorkTree) {
         $.ui.toast(
           "push-guard：檢查是在含有其他未 commit 修改的工作區上通過的，這次 push 的 commit 沒有包含那些修改。",
@@ -171,8 +253,8 @@ async function guard<R extends ToolCallResult<string>>(
     "rev-parse",
     "--show-toplevel",
   ]);
-  const checks = top ? await checksOf($, top) : null;
-  const done = top && checks ? ranChecks(command, checks, pipes) : [];
+  const plan = top ? await planOf($, top) : null;
+  const done = top && plan ? ranChecks(command, plan.checks, pipes) : [];
   // Without pipefail a piped check exits with the last stage's status, not its own.
   const piped = done.length > 0 && command.includes("|");
   const ran = await run(piped ? `set -o pipefail; ${command}` : command);
@@ -188,11 +270,7 @@ async function guard<R extends ToolCallResult<string>>(
   }
 
   const tree = await workTree($, top);
-  if (tree) {
-    const passed = await passedOf($, top);
-    for (const check of done) passed[check] = tree;
-    await $.store.set(storeKey(top), passed);
-  }
+  if (tree) await recordPass($, top, tree, done);
   return ran;
 }
 
@@ -232,11 +310,7 @@ async function runChecks($: $, top: string, checks: string[]): Promise<LastRun> 
   }
   const passedChecks = results.filter((result) => result.ok).map((result) => result.check);
   const tree = passedChecks.length > 0 ? await workTree($, top) : null;
-  if (tree) {
-    const passed = await passedOf($, top);
-    for (const check of passedChecks) passed[check] = tree;
-    await $.store.set(storeKey(top), passed);
-  }
+  if (tree) await recordPass($, top, tree, passedChecks);
   const lastRun: LastRun = { finishedAt: await $.clock.now(), results };
   if (failureTail) lastRun.tail = failureTail;
   await $.store.set(lastRunKey(top), lastRun);
@@ -265,19 +339,21 @@ async function runInBackground($: $, top: string, checks: string[]): Promise<voi
 // whatever shell the model would have reached for. Waiting on the processes costs no hook budget.
 async function runForModel($: $, cwd: string | undefined): Promise<string> {
   const top = await git($, cwd ?? (await $.session.cwd()), ["rev-parse", "--show-toplevel"]);
-  const checks = top ? await checksOf($, top) : null;
-  if (!top || !checks) return `這個專案沒有 ${CONFIG}，push 不受保護，不需要跑檢查。`;
+  const plan = top ? await planOf($, top) : null;
+  if (!top || !plan) return `這個專案沒有 ${CONFIG}，push 不受保護，不需要跑檢查。`;
   if (running) return "push-checks 已經在執行中，等它跑完再呼叫一次查看結果。";
   if (await onlySkippable($, top, true))
     return "跟 upstream 比，這次只改了 skipWhenOnly 列出的路徑，不需要跑檢查，可以直接 commit 和 push。";
+  if ((await missingFor($, top, plan.checks)).length === 0)
+    return `檢查在目前的內容上已經通過，不需要重跑，可以直接 commit 和 push。\n\n${await statusText($, top, plan)}`;
   running = top;
   try {
-    const lastRun = await runChecks($, top, checks);
+    const lastRun = await runChecks($, top, plan.checks);
     const failure = lastRun.results.find((result) => !result.ok);
     const verdict = failure
       ? `✗ ${failure.check} 失敗（exit ${failure.exitCode}），修好後再呼叫一次。`
       : `✓ ${lastRun.results.length} 項全部通過，可以 push。`;
-    return `${verdict}\n\n${await statusText($, top, checks)}`;
+    return `${verdict}\n\n${await statusText($, top, plan)}`;
   } finally {
     $.ui.status(undefined);
     running = null;
@@ -290,9 +366,10 @@ function ago(ms: number): string {
   return minutes < 60 ? `${minutes} 分鐘前` : `${Math.round(minutes / 60)} 小時前`;
 }
 
-async function statusText($: $, top: string, checks: string[]): Promise<string> {
-  const missing = await missingFor($, top, checks);
-  const lines = checks.map((check) => `${missing.includes(check) ? "✗" : "✓"} ${check}`);
+async function statusText($: $, top: string, plan: Plan): Promise<string> {
+  const missing = await missingFor($, top, plan.checks);
+  const lines = plan.checks.map((check) => `${missing.includes(check) ? "✗" : "✓"} ${check}`);
+  for (const check of plan.skipped) lines.push(`– ${check}（這個分支預期失敗，略過）`);
   if (running === top) lines.push("", "執行中，進度看狀態列");
   const lastRun = (await $.store.get(lastRunKey(top))) as LastRun | undefined;
   if (lastRun) {
@@ -311,15 +388,11 @@ const failed: Denied = { deny: "push-guard：檢查程式本身出錯，這次 p
 export const register: Register = (on) => {
   on("tool.call", { tool: "Bash" }, ($, e, next) =>
     guard($, e.command, true, (command) => next({ ...e, command })),
-  ).catch(
-    ($, e, next) => (next.called ? next(e) : failed),
-  );
+  ).catch(($, e, next) => (next.called ? next(e) : failed));
 
   on("tool.call", { tool: "PowerShell" }, ($, e, next) =>
     guard($, e.command, false, (command) => next({ ...e, command })),
-  ).catch(
-    ($, e, next) => (next.called ? next(e) : failed),
-  );
+  ).catch(($, e, next) => (next.called ? next(e) : failed));
 
   on("session.start", async ($, e, next) => {
     await $.command.register({
@@ -336,7 +409,10 @@ export const register: Register = (on) => {
       inputSchema: {
         type: "object",
         properties: {
-          cwd: { type: "string", description: "要檢查的 repo 目錄（例如 worktree），預設是 session 的目錄" },
+          cwd: {
+            type: "string",
+            description: "要檢查的 repo 目錄（例如 worktree），預設是 session 的目錄",
+          },
         },
       },
       isDeferred: false,
@@ -352,15 +428,15 @@ export const register: Register = (on) => {
   on("command.run", { command: "push-checks" }, async ($, e) => {
     const cwd = await $.session.cwd();
     const top = await git($, cwd, ["rev-parse", "--show-toplevel"]);
-    const checks = top ? await checksOf($, top) : null;
-    if (!top || !checks) return { text: `這個專案沒有 ${CONFIG}，push 不受保護。` };
+    const plan = top ? await planOf($, top) : null;
+    if (!top || !plan) return { text: `這個專案沒有 ${CONFIG}，push 不受保護。` };
     if (e.args.trim() === "run") {
       if (running) return { text: "push-checks 已經在執行中，進度看狀態列。" };
-      void runInBackground($, top, checks);
+      void runInBackground($, top, plan.checks);
       return {
-        text: `已在背景開始執行 ${checks.length} 項檢查，進度看狀態列，完成時會跳通知。`,
+        text: `已在背景開始執行 ${plan.checks.length} 項檢查，進度看狀態列，完成時會跳通知。`,
       };
     }
-    return { text: await statusText($, top, checks) };
+    return { text: await statusText($, top, plan) };
   });
 };
