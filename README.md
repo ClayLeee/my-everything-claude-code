@@ -27,7 +27,7 @@ This repo is a **Claude Code marketplace** with 7 plugins. Install only the ones
 | **claylee-core** | Behavioral contract rule + a Stop hook that flags `console.log` in git-changed files + a push-guard mod (opt-in per project) | Always — basic quality safety net |
 | **claylee-e2e-testing** | Playwright E2E skill + 7 `/e2e:*` commands (no hooks, on-demand only) | Writing Playwright E2E tests |
 | **claylee-code-quality-agents** | 4 sub-agents (code-review, build-error-resolver, security-reviewer, refactor-cleaner) | Want specialist agents for code review/cleanup |
-| **claylee-openspec** | OpenSpec workflow injection (conditional — only fires when project has `openspec/` dir or `.claude/openspec-enabled` marker) + `retro-doc-sync` skill | Working with OpenSpec-style projects |
+| **claylee-openspec** | OpenSpec workflow injection (conditional — only fires when project has `openspec/` dir or `.claude/openspec-enabled` marker) + `retro-doc-sync` and `ship` skills | Working with OpenSpec-style projects |
 | **claylee-alien-defense** | Pixel-art pane: an alien lasers down a creature per tool call; in OpenSpec projects the sky runs dawn → night with the change's stage and a boss appears at each stage change. `/alien` toggles it | Want a game to watch while Claude works |
 | **cicd-watch** | Pane: the latest commit and pipeline progress of the GitLab projects you add with `/cicd add`. Give each project as its full URL (`https://host/group/project`, optional `@branch`) | Want to watch CI without leaving Claude Code |
 | **prompt-nav** | Pane to search and jump to the prompts you sent (ones sent while Claude was working too), and a band naming the prompt the transcript is at. `/prompts` toggles it | Long sessions where you scroll back to earlier asks |
@@ -56,7 +56,8 @@ plugins/
 │   ├── hooks/hooks.json
 │   ├── config/                   # OpenSpec workflow docs
 │   ├── scripts/hooks/            # SessionStart workflow injector
-│   └── skills/retro-doc-sync/    # backfill specs/docs/tests for merged code
+│   ├── skills/retro-doc-sync/    # backfill specs/docs/tests for merged code
+│   └── skills/ship/              # close out a task: align, archive, push-checks, commit, push
 ├── claylee-alien-defense/
 │   ├── .claude-plugin/plugin.json
 │   ├── hooks/                    # register.tsx, sim/, draw/, art/, shared/ (pixel engine, MIT)
@@ -122,6 +123,7 @@ Injected into every session by a SessionStart hook (provided by **claylee-core**
 ### Skills
 
 - **retro-doc-sync** — Backfill OpenSpec specs, Superpowers docs and tests for an MR, branch or commit range someone already merged, without touching production code
+- **ship** — Close out a task in one go: align docs and tests with the code, archive the OpenSpec change, run push-checks (fixing lint/format/type/test failures, up to 3 rounds), commit this session's work split by feature, push, and remove the session's worktrees. Invoking it is the push approval
 - **e2e-testing** — Playwright E2E testing patterns, POM examples, flaky test strategies, multi-role auth. Includes scaffold script (BasePage, config, auth, error-utils templates) and report generator script for automated markdown reports
 
 ### Agents

@@ -10,7 +10,7 @@ The 7 plugins:
 - **claylee-core** — behavioral contract rule + console.log check + push-guard mod
 - **claylee-e2e-testing** — Playwright E2E skill + `/e2e:*` commands
 - **claylee-code-quality-agents** — 4 sub-agents for code review / build fixes / security / dead code
-- **claylee-openspec** — OpenSpec workflow injection (conditional on `openspec/` dir) + `retro-doc-sync` skill
+- **claylee-openspec** — OpenSpec workflow injection (conditional on `openspec/` dir) + `retro-doc-sync` and `ship` skills
 - **claylee-alien-defense** — pixel-art pane mod (`/alien`): alien vs creatures, OpenSpec stage as the planet's day
 - **cicd-watch** — GitLab commit + pipeline pane mod (`/cicd`)
 - **prompt-nav** — prompt history pane + band mod (`/prompts`)
@@ -114,6 +114,7 @@ All agents output in 繁體中文.
 ### Skills
 
 - **retro-doc-sync** (in `claylee-openspec`) — backfills OpenSpec specs, Superpowers docs and characterization tests for code already merged or pushed (an MR, a branch, a range), without touching production code. `scripts/triage.mjs <range> [repo]` does the deterministic first pass (commit types, `specFlag`, `testGaps`) so the model only judges what it flags; judge per range, not per commit, since a `feat:` is often followed by its `docs(openspec):` commit
+- **ship** (in `claylee-openspec`) — the user's one-word close-out and push approval (workflow Rule 0): align → archive → push-checks (auto-fix ≤3 rounds, no behavior change) → commits split by feature → push → remove the session's worktrees/branches → report. Markdown only; it leans on the push-checks tool from claylee-core and stops rather than bypass push-guard. No pipeline wait
 - **e2e-testing** (in `claylee-e2e-testing`) — Playwright E2E testing patterns with 3-level progressive disclosure: SKILL.md (core conventions, ~310 lines) → references/ (13 judgment-based guides) → templates/ (8 deterministic code files) + scripts/ (scaffold.js, generate-report.js). Commands get the skill directory from `${CLAUDE_PLUGIN_ROOT}` (substituted in command and skill bodies, not in references read with Read) and load each reference at the step that needs it
 
 ### Commands

@@ -4,7 +4,7 @@
 
 **Read-only git (`status` / `diff` / `log` / `show`) is allowed at any phase.**
 
-**History-modifying git** (`add` / `commit` / `push` / `merge` / `rebase` / `pull` / `stash` / PRs) is forbidden in every phase, for code and docs alike: no commit of the change docs after Phase 2, no commit of a finished step, no "checkpoint" commit. It happens only after the user, in this session, has looked at the Phase 6 report and explicitly approved pushing this work. A project's CLAUDE.md, a skill, or an earlier approval for other work does not count. Once approved, commit and push in one go:
+**History-modifying git** (`add` / `commit` / `push` / `merge` / `rebase` / `pull` / `stash` / PRs) is forbidden in every phase, for code and docs alike: no commit of the change docs after Phase 2, no commit of a finished step, no "checkpoint" commit. It happens only after the user, in this session, has looked at the Phase 6 report and explicitly approved pushing this work. A project's CLAUDE.md, a skill, or an earlier approval for other work does not count. **The user invoking the `ship` skill (`/ship`, or asking in their own words to align, archive and push this session's work) is that approval**, on two conditions: the archive succeeds (when there is a change) and push-checks pass; the skill runs Phase 6 and the steps below in one go, splitting the commits by feature. Once approved, commit and push in one go:
 - Stage only what this session changed: `git add <paths>`, never `git add -A` / `git add .`. In a file another session also edits, stage only this session's hunks. Never revert, discard or stash away changes this session did not make.
 - Order: push-checks → commit → push. If the project has `.claude/push-checks.json`, call the push-checks tool first; it compares the working tree with the upstream and says no checks are needed when only the project's `skipWhenOnly` paths differ. Fix any failure before committing. Then commit, naming the OpenSpec work in the body (`OpenSpec: <change-name>`), and `git push`.
 
@@ -282,7 +282,7 @@ After it:
 - Run `git status` and `git diff HEAD`, read the full output.
 - Summarize what changed; list **L2 未驗** items from Phase 5, if any.
 - Give commit message suggestions: subject ≤72 chars in conventional commits format, a body saying what changed and why, and the `OpenSpec:` line from Rule 0.
-- **Stop here.** Commit and push only after the user approves the push (Rule 0).
+- **Stop here.** Commit and push only after the user approves the push (Rule 0). When the user invoked `ship`, this phase runs inside the skill and the skill goes on to commit and push.
 
 ---
 
