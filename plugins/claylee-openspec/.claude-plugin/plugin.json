@@ -1,7 +1,7 @@
 {
   "name": "claylee-openspec",
-  "version": "0.5.2",
-  "description": "OpenSpec + Superpowers workflow injection. At SessionStart, injects the workflow summary plus the path of the full doc when the project has an openspec/ directory or .claude/openspec-enabled marker.",
+  "version": "0.6.0",
+  "description": "OpenSpec workflow injection (OpenSpec is the only document record; Superpowers skills used for TDD/debugging/verification only). At SessionStart, injects the workflow summary plus the path of the full doc when the project has an openspec/ directory or .claude/openspec-enabled marker. Includes the retro-doc-sync, ship and backend-review skills.",
   "author": {
     "name": "ClayLeee",
     "url": "https://github.com/ClayLeee"

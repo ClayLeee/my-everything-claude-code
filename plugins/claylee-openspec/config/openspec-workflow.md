@@ -1,10 +1,10 @@
-# OpenSpec + Superpowers Workflow
+# OpenSpec Workflow
 
 ## [OVERRIDE] Rule 0: No Commit Until the User Approves the Push
 
 **Read-only git (`status` / `diff` / `log` / `show`) is allowed at any phase.**
 
-**History-modifying git** (`add` / `commit` / `push` / `merge` / `rebase` / `pull` / `stash` / PRs) is forbidden in every phase, for code and docs alike: no commit of the change docs after Phase 2, no commit of a finished step, no "checkpoint" commit. It happens only after the user, in this session, has looked at the Phase 6 report and explicitly approved pushing this work. A project's CLAUDE.md, a skill, or an earlier approval for other work does not count. Once approved, commit and push in one go:
+**History-modifying git** (`add` / `commit` / `push` / `merge` / `rebase` / `pull` / `stash` / PRs) is forbidden in every phase, for code and docs alike: no commit of the change docs after Phase 2, no commit of a finished step, no "checkpoint" commit. It happens only after the user, in this session, has looked at the Phase 6 report and explicitly approved pushing this work. A project's CLAUDE.md, a skill, or an earlier approval for other work does not count. **The user invoking the `ship` skill (`/ship`, or asking in their own words to align, archive and push this session's work) is that approval**, on two conditions: the archive succeeds (when there is a change) and push-checks pass; the skill runs Phase 6 and the steps below in one go, splitting the commits by feature. Once approved, commit and push in one go:
 - Stage only what this session changed: `git add <paths>`, never `git add -A` / `git add .`. In a file another session also edits, stage only this session's hunks. Never revert, discard or stash away changes this session did not make.
 - Order: push-checks → commit → push. If the project has `.claude/push-checks.json`, call the push-checks tool first; it compares the working tree with the upstream and says no checks are needed when only the project's `skipWhenOnly` paths differ. Fix any failure before committing. Then commit, naming the OpenSpec work in the body (`OpenSpec: <change-name>`), and `git push`.
 
@@ -14,7 +14,7 @@ Do NOT call `superpowers:finishing-a-development-branch`. **Overrides any skill 
 
 ## Document Roles
 
-OpenSpec owns **domain knowledge** (permanent, archived). Superpowers owns **code knowledge** (session artifacts, ephemeral). The split:
+OpenSpec is the only place this workflow writes documents. Superpowers skills are still used for how to work (TDD, debugging, verification, the discovery conversation), but **no Superpowers document is written**: no `docs/superpowers/specs/` design doc, no `docs/superpowers/plans/` plan, and `superpowers:writing-plans` is not invoked. This overrides any Superpowers skill that says to write one. The split:
 
 **Main specs (`openspec/specs/`) are never edited by hand.** They change only through `opsx:archive` of a change. Every spec edit goes into an unarchived `openspec/changes/<name>/`: an existing one that is related to the code change (see Phase 0 step 1), or a new one.
 
@@ -23,8 +23,8 @@ OpenSpec owns **domain knowledge** (permanent, archived). Superpowers owns **cod
 | **WHAT** the system does (behavior, interfaces, acceptance criteria) | OpenSpec | `openspec/changes/<name>/specs/<capability>/spec.md` § Requirements |
 | **WHY this behavior exists** (product reason, business motivation) | OpenSpec | `openspec/changes/<name>/proposal.md § Why` |
 | **WHY this behavior is shaped this way** (domain decisions, behavior alternatives) | OpenSpec | `openspec/changes/<name>/design.md § Context` + `§ Decision` |
-| **WHY this code architecture** (library choice, file boundaries, technical patterns) | Superpowers | `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md` |
-| **HOW to build it** (TDD steps, exact code, exact commands) | Superpowers | `docs/superpowers/plans/YYYY-MM-DD-<name>.md` |
+| **WHY this code architecture** (library choice, file boundaries, technical patterns), when a decision is worth keeping | OpenSpec | `openspec/changes/<name>/design.md § Technical Approach` |
+| **HOW to build it** (TDD steps, exact code, exact commands) | nobody | Not written down: the session's todo list and the red → green test cycle carry it |
 
 ---
 
@@ -36,12 +36,12 @@ Phase 0: Domain Triage         → read openspec/specs/, classify code-only/new-
                                   new-feature: full flow Phase 1 → 6
                                   spec-patch: patch the related unarchived change, or open a new full change + Phase 4 → Phase 5 (Level 1 + patched behavior) → Phase 6
                                   spec-rewrite: full flow with spec rewrite (also: requirement-modification by product)
-                                  retro-doc: code-first → D-0/D-1/D-2/D-4 → standard Phase 5/6 (see retro-doc section)
+                                  retro-doc: code-first → D-0/D-2/D-4 → standard Phase 5/6 (see retro-doc section)
                                   STOP only where Phase 0 step 3 says so
-Phase 1: Discovery             → superpowers:brainstorming
+Phase 1: Discovery             → conversation (superpowers:brainstorming for the conversation only)
                                   vague: full exploration | clear: confirmation mode
-                                  Produces: docs/superpowers/specs/ + docs/superpowers/plans/
-Phase 2: Specification         → opsx:propose
+                                  Produces: decisions agreed with the user — no document
+Phase 2: Specification         → opsx:propose (the four OpenSpec files are the only design record)
 Phase 4: Implementation        → TDD, parallel agents where plan tasks are independent
 Phase 5: Verification          → superpowers:verification-before-completion
 Phase 6: Align & Finish        → drift check (all paths) + opsx:archive (only if a change exists) + report
@@ -66,9 +66,9 @@ Phase 6: Align & Finish        → drift check (all paths) + opsx:archive (only 
 |------|----------|---------|
 | **code-only** | Behavior unchanged from spec. Internal only: bug fix that doesn't alter user-visible behavior, refactor, dep upgrade, perf, typo, test-only. See *No-doc exemption*. | Phase 4 (TDD) → Phase 5 (Level 1 only) → Phase 6 (align, no archive) |
 | **new-feature** | New feature OR existing feature behavior change. Existing spec doesn't cover, or needs extension. | Full Phase 1 → 2 → 4 → 5 → 6 |
-| **spec-patch** | The spec **describes** the intended behavior wrongly, out of date, or incompletely, and the intended behavior itself is not changing (the spec misstated it, or left out an edge case that was always intended). Scoped to one capability. | **Related unarchived change exists** → edit that change's files directly, no new change. **None** → open a new change with the full OpenSpec set: `proposal.md` (§ Why: what the spec got wrong), `design.md`, delta spec, `tasks.md`. No Superpowers docs (no Phase 1). Either way with sub-STOP → Phase 4 → Phase 5 (Level 1 + patched behavior) → Phase 6 |
+| **spec-patch** | The spec **describes** the intended behavior wrongly, out of date, or incompletely, and the intended behavior itself is not changing (the spec misstated it, or left out an edge case that was always intended). Scoped to one capability. | **Related unarchived change exists** → edit that change's files directly, no new change. **None** → open a new change with the full OpenSpec set: `proposal.md` (§ Why: what the spec got wrong), `design.md`, delta spec, `tasks.md` (no Phase 1). Either way with sub-STOP → Phase 4 → Phase 5 (Level 1 + patched behavior) → Phase 6 |
 | **spec-rewrite** | Spec needs rewrite — either (a) spec **conflicts** with required behavior (bug-driven), OR (b) requirement itself is being **modified by product decision** (intentional behavior change). Rewrite scope non-trivial. | Full flow, but Phase 1 must cite the existing spec being replaced |
-| **retro-doc** | **Code already exists** (legacy, hot-fix, merged from elsewhere, prototype-now-document-later) but no `openspec/changes/<name>/` was created. Goal: reverse-engineer docs from code. | retro-doc flow: D-0 → D-1 → D-2 → D-4 → standard Phase 5 → 6 (see retro-doc section below) |
+| **retro-doc** | **Code already exists** (legacy, hot-fix, merged from elsewhere, prototype-now-document-later) but no `openspec/changes/<name>/` was created. Goal: reverse-engineer docs from code. | retro-doc flow: D-0 → D-2 → D-4 → standard Phase 5 → 6 (see retro-doc section below) |
 
 **spec-patch vs behavior change:** if users will see the system behave differently from before (new rule, new field, changed limit, changed flow), it is new-feature or spec-rewrite, even when the spec edit would be small. spec-patch never carries a behavior change.
 
@@ -121,16 +121,12 @@ Phase 6: Align & Finish        → drift check (all paths) + opsx:archive (only 
 
 ### Phase 1 — Discovery
 
-Always invoke `superpowers:brainstorming`.
+Invoke `superpowers:brainstorming` for the conversation: understanding what the user wants and why, laying out approaches, agreeing on one.
 
-- **Vague requirements** — full exploration: clarifying questions, 2–3 approaches with tradeoffs, design sections with user approval gates.
-- **Clear requirements** — confirmation: confirm scope/constraints, present concise spec for sign-off, skip deep exploration.
+- **Vague requirements** — full exploration: clarifying questions, 2–3 approaches with tradeoffs, user approval of the approach.
+- **Clear requirements** — confirmation: confirm scope/constraints and the approach, skip deep exploration.
 
-**Produces (both modes):**
-- `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`
-- `docs/superpowers/plans/YYYY-MM-DD-<name>.md` (auto-invoked at brainstorming end)
-
-**[OVERRIDE]** Do NOT follow brainstorming's default transition to executing-plans or subagent-driven-development. Proceed to Phase 2.
+**[OVERRIDE]** Brainstorming writes no design doc and does not invoke `superpowers:writing-plans`, executing-plans or subagent-driven-development. Where it would write `docs/superpowers/specs/…`, go to Phase 2 instead: the OpenSpec change is the written design the user approves.
 
 ---
 
@@ -138,12 +134,12 @@ Always invoke `superpowers:brainstorming`.
 
 Invoke `opsx:propose`.
 
-Treat the Phase 1 `design.md` as **source of truth**. Do not re-derive design decisions — formalize what was already decided into OpenSpec format.
+Write down what Phase 1 decided with the user. Do not re-derive design decisions, and do not add decisions the user has not seen. Then show the user the change and get their approval before Phase 4.
 
-**Spec → OpenSpec Mapping** (translation by layer — domain only; code-layer content stays in Superpowers and is referenced):
+**Phase 1 → OpenSpec Mapping:**
 
-| Source (Phase 1 `design.md` / writing-plans output) | Target (Phase 2 OpenSpec file) | Layer |
-|-----------------------------------------------------|--------------------------------|-------|
+| Source (Phase 1 conversation) | Target (OpenSpec file) | Layer |
+|-------------------------------|------------------------|-------|
 | Problem statement / what we're solving | `proposal.md` § Why | domain |
 | Proposed solution / scope | `proposal.md` § What Changes | domain |
 | Out of scope | `proposal.md` § Non-goals | domain |
@@ -152,34 +148,28 @@ Treat the Phase 1 `design.md` as **source of truth**. Do not re-derive design de
 | Behavior alternatives considered (different shapes the feature could take) | `design.md` § Alternatives Considered | domain |
 | Acceptance criteria | `openspec/changes/<name>/specs/<capability>/spec.md` § Requirements | domain |
 | **Acceptance milestones** (one per user-visible behavior, NOT one per TDD step) | `tasks.md` (milestone-level) | domain |
-| **Architecture** decisions (file structure, library choice, technical patterns) | (stays in `docs/superpowers/specs/...-design.md` — reference from OpenSpec `design.md § Context` with one line: *"See `<superpowers path>` § Architecture for code-level design"*) | code |
-| TDD steps (RED / GREEN / REFACTOR) | (stays in `docs/superpowers/plans/...` — NEVER copied to OpenSpec) | code |
+| **Architecture** decisions worth keeping (file structure, library choice, technical patterns) | `design.md` § Technical Approach — short; omit the section when nothing non-obvious was decided | code |
+| TDD steps (RED / GREEN / REFACTOR) | not written down (session todo list) | code |
 
-**Rule 1: Phase 2 is translation, not new design.** If a target field has no source content, return to Phase 1 to fill the gap. Do NOT invent content in Phase 2.
+**Rule 1: Phase 2 records, it does not design.** If a target field has no source content, return to Phase 1 to fill the gap. Do NOT invent content in Phase 2.
 
-**Rule 2: Phase 2 translates the domain layer only.** Code-layer content (architecture rationale, library choices, file boundaries, TDD steps) stays in Superpowers files. OpenSpec references them with a single line; never duplicates.
+**Rule 2: No step-by-step plan anywhere.** Exact code, commands and TDD steps are not documented; `design.md` keeps only the decisions a later reader needs.
 
-**Rule 3: `tasks.md` condense to milestones, not steps.** A plan with 25 TDD steps typically maps to ~5 acceptance milestones. Each milestone must be:
+**Rule 3: `tasks.md` holds milestones, not steps.** ~5 acceptance milestones for a typical feature. Each milestone must be:
 - A user-visible outcome that QA can verify in Phase 5 (e.g., "User can click Export CSV button on user list page")
 - NOT a developer-facing action (e.g., "Step 1: Write failing test for ExportButton" — wrong granularity)
 
 **Rule 4: No `## RENAMED Requirements` in delta specs.** Archive drops them silently. Express a rename as `## REMOVED Requirements` (old name) + `## ADDED Requirements` (new name).
 
 **Produces:**
-- `openspec/changes/<name>/proposal.md` — aligned with brainstorming spec
-- `openspec/changes/<name>/design.md` — aligned with brainstorming spec
+- `openspec/changes/<name>/proposal.md`
+- `openspec/changes/<name>/design.md`
 - `openspec/changes/<name>/specs/<capability>/spec.md` — acceptance criteria as Requirements (one file per affected capability)
-- `openspec/changes/<name>/tasks.md` — aligned with writing-plans task list
+- `openspec/changes/<name>/tasks.md` — acceptance milestones
 
-**Guardrail: No production code until all six artifacts exist:**
-- `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md` (Phase 1)
-- `docs/superpowers/plans/YYYY-MM-DD-<name>.md` (Phase 1)
-- `openspec/changes/<name>/proposal.md` (Phase 2)
-- `openspec/changes/<name>/design.md` (Phase 2)
-- `openspec/changes/<name>/specs/<capability>/spec.md` (Phase 2 — at least one capability)
-- `openspec/changes/<name>/tasks.md` (Phase 2)
+**Guardrail: No production code until all four OpenSpec files exist** (`proposal.md`, `design.md`, at least one `specs/<capability>/spec.md`, `tasks.md`) and the user has approved them.
 
-**Block scope:** the guardrail applies to **this task's change only** — the one this session created, or the related change it is working in (Phase 0 step 1). Other unarchived changes are normal when several sessions work in the same checkout: they never block this task, and this session never edits, completes or archives them. If one looks abandoned, mention it in the Phase 6 report and leave it. A new spec-patch change is complete with its four OpenSpec files (`proposal.md`, `design.md`, delta spec, `tasks.md`); it needs no Superpowers docs.
+**Block scope:** the guardrail applies to **this task's change only** — the one this session created, or the related change it is working in (Phase 0 step 1). Other unarchived changes are normal when several sessions work in the same checkout: they never block this task, and this session never edits, completes or archives them. If one looks abandoned, mention it in the Phase 6 report and leave it. A new spec-patch change is complete with the same four OpenSpec files.
 
 ---
 
@@ -187,9 +177,9 @@ Treat the Phase 1 `design.md` as **source of truth**. Do not re-derive design de
 
 **Iron Law: No production code without a failing test first. No exceptions.**
 
-**Path applicability:** Iron Law and TDD loop apply to paths code-only / new-feature / spec-patch / spec-rewrite. code-only and spec-patch have no `plans/...md` — track progress via failing test → passing test transitions; a spec-patch marks its change's `tasks.md` in Phase 5. **retro-doc inverts the Iron Law** (code already exists; tests serve to characterize, not drive) and uses Phase D-4 (Test backfill) instead of standard Phase 4 — see retro-doc section below.
+**Path applicability:** Iron Law and TDD loop apply to paths code-only / new-feature / spec-patch / spec-rewrite. Track progress via failing test → passing test transitions (and the session's todo list); a spec-patch marks its change's `tasks.md` in Phase 5. **retro-doc inverts the Iron Law** (code already exists; tests serve to characterize, not drive) and uses Phase D-4 (Test backfill) instead of standard Phase 4 — see retro-doc section below.
 
-**Dispatch:** when the `plans/...md` Tasks are mostly independent (no shared state, no sequential dependencies), use `superpowers:dispatching-parallel-agents`, one subagent per independent cluster, and synthesize all subagent reports before Phase 5. Otherwise implement inline. Independence is judged at the `plans/` Task level, NOT the `tasks.md` milestone level (one milestone may require multiple plan Tasks).
+**Dispatch:** when the work splits into mostly independent pieces (no shared state, no sequential dependencies), use `superpowers:dispatching-parallel-agents`, one subagent per independent cluster, and synthesize all subagent reports before Phase 5. Otherwise implement inline. Judge independence by the code each piece touches, not by `tasks.md` milestones (one milestone may need several pieces).
 
 | Step | What happens |
 |------|--------------|
@@ -197,7 +187,7 @@ Treat the Phase 1 `design.md` as **source of truth**. Do not re-derive design de
 | GREEN | Minimal code to pass. Nothing extra. |
 | REFACTOR | Clean up, tests stay green, no new behavior |
 | Review | Inline review of the diff before moving on |
-| Marks | Marking `plans/...md` steps `- [x]` is optional — the plan is a working aid, not a gate. Do **NOT** mark `tasks.md` here — milestones are marked in Phase 5 after acceptance verification. |
+| Marks | Do **NOT** mark `tasks.md` here — milestones are marked in Phase 5 after acceptance verification. |
 
 ---
 
@@ -282,7 +272,7 @@ After it:
 - Run `git status` and `git diff HEAD`, read the full output.
 - Summarize what changed; list **L2 未驗** items from Phase 5, if any.
 - Give commit message suggestions: subject ≤72 chars in conventional commits format, a body saying what changed and why, and the `OpenSpec:` line from Rule 0.
-- **Stop here.** Commit and push only after the user approves the push (Rule 0).
+- **Stop here.** Commit and push only after the user approves the push (Rule 0). When the user invoked `ship`, this phase runs inside the skill and the skill goes on to commit and push.
 
 ---
 
@@ -313,20 +303,11 @@ Every Requirement in `specs/<cap>/spec.md` must trace to (a) a code path that pr
    | Sub-type | Criteria | Maps to |
    |----------|----------|---------|
    | **retro-as-new-feature** | Code introduces capability with no existing spec | new-feature doc generation |
-   | **retro-as-spec-rewrite** | Code modifies behavior covered by existing spec | spec-rewrite doc generation (D-1 must cite the old spec) |
+   | **retro-as-spec-rewrite** | Code modifies behavior covered by existing spec | spec-rewrite doc generation (D-2 must cite the old spec) |
 
 5. 🛑 STOP — present scope and sub-type, await user confirmation
 
-### Phase D-1 — Reverse-engineer Superpowers docs
-
-Read production code; infer architecture-layer decisions:
-- Why this file structure / module split?
-- Why this library / framework choice?
-- What technical patterns are used (and what tradeoffs do they imply)?
-
-📄 produces:
-- `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md` — architecture rationale (retroactive); note `reconstructed from <commit-hash> on YYYY-MM-DD` in front matter
-- `docs/superpowers/plans/YYYY-MM-DD-<name>.md` — task breakdown reflecting what was actually built; mark steps `[x]` for already-done implementation, leave `[ ]` for items D-4 still needs to verify
+(There is no D-1: the Superpowers docs it used to reconstruct are no longer written.)
 
 ### Phase D-2 — Reverse-engineer OpenSpec docs
 
@@ -339,7 +320,7 @@ If an unarchived change related to this code (Phase 0 step 1) already exists, up
 
 📄 produces (4 files under `openspec/changes/<name>/`):
 - `proposal.md` — § Why **must open with** `"Retroactive documentation; no new product decision. Original implementation: <commit-hash> on <date>."` + § What Changes inferred from code
-- `design.md` — § Context + § Decision inferred from architecture observations
+- `design.md` — § Context + § Decision inferred from the code; § Technical Approach for architecture choices worth keeping (why this module split / library / pattern), noting `reconstructed from <commit-hash>`
 - `specs/<cap>/spec.md` — Requirements inferred from observed behavior + tests
 - `tasks.md` — milestones inferred from user-visible outcomes
 
@@ -351,7 +332,7 @@ If an unarchived change related to this code (Phase 0 step 1) already exists, up
 
 For each Requirement in `specs/<cap>/spec.md`:
 
-1. Find existing test covering it. If found and passing → mark plans/tasks `[x]` and continue.
+1. Find existing test covering it. If found and passing → mark `tasks.md` `[x]` and continue.
 2. If no test exists → write a new characterization test that exercises the Requirement.
 3. Run the test. Three outcomes:
    - **Passes** → ✓ test now locks down behavior; mark `[x]`
@@ -373,8 +354,8 @@ Proceed as new-feature (for retro-as-new-feature) or spec-rewrite (for retro-as-
 
 ### Guardrail interaction
 
-The 6-artifact guardrail (no production code edits while this task's `openspec/changes/<name>/` is incomplete) is a rule you follow, not a hook that enforces it. For retro-doc this naturally fits:
-- D-1 + D-2 are doc-only (the guardrail permits them)
+The four-file guardrail (no production code edits while this task's `openspec/changes/<name>/` is incomplete) is a rule you follow, not a hook that enforces it. For retro-doc this naturally fits:
+- D-2 is doc-only (the guardrail permits it)
 - D-4 only edits test files (the guardrail permits them)
 - Production code edits during D-4 should never happen if **Buggy-code halt** is followed; a real bug requires switching to code-only first (delete the in-progress `openspec/changes/<name>/` before starting code-only)
 
