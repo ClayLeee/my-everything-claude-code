@@ -5,7 +5,6 @@ export type JobView = {
   state: "queued" | "running" | "done";
   status?: string;
   items?: number;
-  costUsd?: number | null;
   startedAt?: number;
   durationMs?: number;
   problems?: string[];
@@ -18,7 +17,6 @@ export type RunView = {
   state: "running" | "done";
   startedAt: number;
   updatedAt: number;
-  totalCostUsd: number;
   jobs: JobView[];
   dir: string;
   seenAt: number;

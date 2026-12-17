@@ -80,7 +80,7 @@ Write `<runDir>/jobs-review.json`, an array of jobs:
 - Whole project with `inventory.total` ≤ 300 source files: one job per lane.
 - Larger: per lane, split `inventory.groups` into chunks of about 150 files and give each chunk's paths as `focus`; id `<letter>-<chunk>`.
 
-Before launching, tell the user the job count, that each job is a full Claude session on their account (cost grows with the code base; the pane shows it live), and ask to go ahead.
+Before launching, tell the user the job count, that each job is a full Claude session on their account (usage grows with the code base), and ask to go ahead.
 
 ## 4. Sign in for lane g
 
