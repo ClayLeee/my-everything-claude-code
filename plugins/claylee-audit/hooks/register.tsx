@@ -22,6 +22,17 @@ let root: string | null = null;
 let timer: { cancel: () => void } | null = null;
 let openedFor: string | null = null;
 let lastText = "";
+let muted = false;
+
+const isAuditSkill = (skill: string) => /^(claylee-audit:)?audit$/.test(skill);
+
+function openPane($: $) {
+  return $.ui.open({ id: PANE, title: "Audit", columns: PANE_COLUMNS });
+}
+
+async function isOpen($: $): Promise<boolean> {
+  return (await $.ui.panes()).some((p) => p.id === PANE);
+}
 
 async function runsRoot($: $): Promise<string> {
   if (root) return root;
@@ -77,7 +88,7 @@ async function poll($: $) {
     const key = `${next.runId}/${next.batch}`;
     if (openedFor !== key) {
       openedFor = key;
-      void $.ui.open({ id: PANE, title: "Audit", columns: PANE_COLUMNS });
+      if (!muted) void openPane($);
     }
   } else {
     $.ui.status(undefined);
@@ -119,7 +130,8 @@ export const register: Register = (on) => {
   on("session.start", async ($, e, next) => {
     await $.command.register({
       name: "audit-progress",
-      description: "Show the claylee-audit run in progress (workers, cost, isolation checks)",
+      description: "Toggle the claylee-audit progress pane (workers, cost, isolation checks)",
+      argumentHint: "[open|close]",
     });
     timer?.cancel();
     timer = $.clock.every(POLL_MS, () => void poll($));
@@ -127,13 +139,37 @@ export const register: Register = (on) => {
     return next(e);
   });
 
-  on("command.run", { command: "audit-progress" }, async ($) => {
+  on("skill.prompt", async ($, e, next) => {
+    if (isAuditSkill(e.skill)) {
+      muted = false;
+      openedFor = null;
+      try {
+        await openPane($);
+      } catch {}
+    }
+    return next(e);
+  });
+
+  on("ui.close", async ($, e, next) => {
+    if (e.id === PANE && e.origin.kind === "person") muted = true;
+    return next(e);
+  });
+
+  on("command.run", { command: "audit-progress" }, async ($, e) => {
     try {
+      const want = e.args.trim().toLowerCase();
+      const close = want === "close" || want === "off" || (want === "" && (await isOpen($)));
+      if (close) {
+        muted = true;
+        await $.ui.close({ id: PANE });
+        return { text: "Audit pane closed. /audit-progress opens it again." };
+      }
+      muted = false;
       await poll($);
-      await $.ui.open({ id: PANE, title: "Audit", columns: PANE_COLUMNS });
+      await openPane($);
       return { text: "Audit pane opened." };
     } catch (err) {
-      return { text: `Audit pane could not open: ${String(err)}` };
+      return { text: `Audit pane could not toggle: ${String(err)}` };
     }
   });
 

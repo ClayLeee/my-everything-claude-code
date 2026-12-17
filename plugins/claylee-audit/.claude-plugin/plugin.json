@@ -1,6 +1,6 @@
 {
   "name": "claylee-audit",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Isolated audit of a whole frontend project or one merge request: parallel reviewers in clean, restricted Claude sessions (correctness, security and privacy, performance, architecture, accessibility and copy, tests and dependencies), black-box Playwright flows with your own logins, a checker that reproduces findings, and a triaged report. /audit-progress shows the run live in a pane.",
   "author": {
     "name": "ClayLeee",
