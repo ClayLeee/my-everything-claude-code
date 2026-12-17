@@ -33,7 +33,7 @@
       "name": "claylee-audit",
       "source": "./plugins/claylee-audit",
       "description": "Isolated audit of a whole Vue or React project or one merge request: parallel reviewers in restricted Claude sessions that see only the code, black-box Playwright flows with your own logins, a checker that reproduces findings, then a triaged report. /audit-progress pane shows the run live.",
-      "version": "0.1.1"
+      "version": "0.1.2"
     }
   ]
 }

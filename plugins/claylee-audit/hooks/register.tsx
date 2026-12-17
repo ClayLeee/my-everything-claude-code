@@ -84,7 +84,7 @@ async function poll($: $) {
   }
   if (next && active) {
     const c = counts(next);
-    $.ui.status(`audit ${c.done}/${next.jobs.length} · $${next.totalCostUsd.toFixed(2)}`);
+    $.ui.status(`audit ${c.done}/${next.jobs.length}`);
     const key = `${next.runId}/${next.batch}`;
     if (openedFor !== key) {
       openedFor = key;
@@ -117,9 +117,8 @@ function clock(ms: number): string {
 function detail(j: JobView, now: number): string {
   if (j.state === "queued") return "queued";
   if (j.state === "running") return clock(now - (j.startedAt ?? now));
-  const cost = j.costUsd == null ? "" : ` · $${j.costUsd.toFixed(2)}`;
   const label = j.status === "ok" ? `${j.items ?? 0} items` : (j.status ?? "done");
-  return `${label}${cost} · ${clock(j.durationMs ?? 0)}`;
+  return `${label} · ${clock(j.durationMs ?? 0)}`;
 }
 
 function clip(text: string, max: number): string {
@@ -130,7 +129,7 @@ export const register: Register = (on) => {
   on("session.start", async ($, e, next) => {
     await $.command.register({
       name: "audit-progress",
-      description: "Toggle the claylee-audit progress pane (workers, cost, isolation checks)",
+      description: "Toggle the claylee-audit progress pane (workers, isolation checks)",
       argumentHint: "[open|close]",
     });
     timer?.cancel();
@@ -202,7 +201,7 @@ export const register: Register = (on) => {
           </Text>
         </Box>
         <Text color={DIM} wrap="truncate-end">
-          {`${r.batch} · ${c.running} running · ${c.done} done · ${c.queued} queued · $${r.totalCostUsd.toFixed(2)}`}
+          {`${r.batch} · ${c.running} running · ${c.done} done · ${c.queued} queued`}
         </Text>
         {r.jobs.map((j) => {
           const right = detail(j, now);
