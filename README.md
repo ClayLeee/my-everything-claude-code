@@ -4,7 +4,7 @@ Personal Claude Code plugin — shared hooks, skills, commands, and agents for a
 
 ## Install
 
-This repo is a **Claude Code marketplace** with 4 plugins. Install only the ones you need.
+This repo is a **Claude Code marketplace** with 5 plugins. Install only the ones you need.
 
 ```bash
 # Add marketplace
@@ -15,6 +15,7 @@ This repo is a **Claude Code marketplace** with 4 plugins. Install only the ones
 /plugin install claylee-e2e-testing@my-everything-claude-code
 /plugin install claylee-openspec@my-everything-claude-code
 /plugin install claylee-cicd-watch@my-everything-claude-code
+/plugin install claylee-audit@my-everything-claude-code
 ```
 
 ## Plugins
@@ -25,12 +26,13 @@ This repo is a **Claude Code marketplace** with 4 plugins. Install only the ones
 | **claylee-e2e-testing** | Playwright E2E skill + 7 `/e2e:*` commands (no hooks, on-demand only) | Writing Playwright E2E tests |
 | **claylee-openspec** | OpenSpec workflow injection (conditional — only fires when project has `openspec/` dir or `.claude/openspec-enabled` marker) + `retro-doc-sync`, `ship` and `backend-review` skills | Working with OpenSpec-style projects |
 | **claylee-cicd-watch** | Pane: the latest commit and pipeline progress of the GitLab projects you add with `/cicd add`. Give each project as its full URL (`https://host/group/project`, optional `@branch`) | Want to watch CI without leaving Claude Code |
+| **claylee-audit** | `/claylee-audit:audit [!MR \| #PR \| branch]`: reviewers in restricted `claude -p` sessions that see only a clean copy of the code (no CLAUDE.md, specs, docs, memory, hooks, plugins or git history) cover correctness, security and privacy, performance, architecture, accessibility and copy, tests and dependencies; Playwright workers explore the running site with sessions you sign in by hand; a checker reproduces each finding; the main session then triages against the project's docs into a 繁體中文 report. `/audit-progress` pane shows workers and isolation checks live | Want an outside review of a Vue/React project or an MR |
 
 ## Structure
 
 ```
 .claude-plugin/
-└── marketplace.json              # Lists all 4 plugins
+└── marketplace.json              # Lists all 5 plugins
 plugins/
 ├── claylee-core/
 │   ├── .claude-plugin/plugin.json
@@ -50,11 +52,16 @@ plugins/
 │   ├── skills/retro-doc-sync/    # backfill specs/docs/tests for merged code
 │   ├── skills/ship/              # close out a task: align, archive, push-checks, commit, push
 │   └── skills/backend-review/    # frontend impact of a backend MR or new backend commits
-└── claylee-cicd-watch/
-    ├── .claude-plugin/plugin.json  # userConfig: pollSeconds
-    ├── hooks/                    # register.tsx, gitlab.ts
+├── claylee-cicd-watch/
+│   ├── .claude-plugin/plugin.json  # userConfig: pollSeconds
+│   ├── hooks/                    # register.tsx, gitlab.ts
+│   ├── types/                    # $.state contract
+│   └── tests/
+└── claylee-audit/
+    ├── .claude-plugin/plugin.json
+    ├── hooks/                    # register.tsx: /audit-progress pane
     ├── types/                    # $.state contract
-    └── tests/
+    └── skills/audit/             # SKILL.md, scripts/ (export-clean, run-workers), references/ (lanes, frameworks, checker, report)
 ```
 
 ## Development Workflow
@@ -108,6 +115,7 @@ Injected into every session by a SessionStart hook (provided by **claylee-core**
 - **retro-doc-sync** — Backfill OpenSpec specs and tests for an MR, branch or commit range someone already merged, without touching production code
 - **ship** — Close out a task in one go: align docs and tests with the code, archive the OpenSpec change, run push-checks (fixing lint/format/type/test failures, up to 3 rounds), commit this session's work split by feature, push, and remove the session's worktrees. Invoking it is the push approval
 - **backend-review** — Report what a backend MR, branch or the backend's new commits mean for the frontend (contract changes, affected files and specs, problems in the backend change). Read-only. `watch` mode remembers the last commit seen, for `/loop 1h /backend-review watch`; the backend clone's path lives in the project's `.claude/backend-review.json`
+- **audit** (`claylee-audit`) — Isolated review of a whole Vue/React project or one MR/PR. Needs Claude Code with `--restricted` and an OAuth sign-in on the same machine (workers are `claude -p` processes on your account); lane g also needs the Playwright MCP in the session that runs the skill. Per-project settings (`baseUrl`, `targetBranch`, `exclude`, `keep`, `maxParallel`, `model`, `checkerCommands`) live in the project's untracked `.claude/audit.json`; the report goes to `audit-reports/<runId>/REPORT.md`
 - **e2e-testing** — Playwright E2E testing patterns, POM examples, flaky test strategies, multi-role auth. Includes scaffold script (BasePage, config, auth, error-utils templates) and report generator script for automated markdown reports
 
 ### Commands
