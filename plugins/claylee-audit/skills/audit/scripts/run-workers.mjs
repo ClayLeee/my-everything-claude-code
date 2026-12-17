@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -176,12 +176,17 @@ function runOne(meta, job) {
   setJob(meta, job.id, { state: "running", startedAt: started });
 
   return new Promise((resolve) => {
-    const child = spawn("claude", args, { cwd, stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn("claude", args, {
+      cwd,
+      stdio: ["pipe", "pipe", "pipe"],
+      detached: process.platform !== "win32",
+    });
+    children.add(child);
     let stderr = "";
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
-      child.kill();
+      killTree(child);
     }, timeoutMs);
     child.stdout.pipe(raw);
     child.stderr.on("data", (d) => (stderr = (stderr + d).slice(-4000)));
@@ -189,6 +194,8 @@ function runOne(meta, job) {
     child.stdin.end(prompt);
     child.on("close", (code) => {
       clearTimeout(timer);
+      children.delete(child);
+      if (stopping) return;
       const done = () =>
         resolve(
           finish(meta, job, { code, stderr, timedOut, rawPath, cwd, ms: Date.now() - started }),
@@ -327,6 +334,42 @@ function finish(meta, job, run) {
 }
 
 let progress = null;
+let stopping = false;
+let runMeta = null;
+const children = new Set();
+const HEARTBEAT_MS = 10000;
+
+function killTree(child) {
+  if (child.exitCode !== null || !child.pid) return;
+  try {
+    if (process.platform === "win32") {
+      spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+    } else {
+      process.kill(-child.pid, "SIGTERM");
+    }
+  } catch {
+    child.kill();
+  }
+}
+
+function stop(meta, reason, exitCode) {
+  if (stopping) return;
+  stopping = true;
+  for (const child of children) killTree(child);
+  if (progress) {
+    progress.state = "stopped";
+    progress.stopReason = reason;
+    for (const j of progress.jobs) {
+      if (j.state === "running") {
+        Object.assign(j, { state: "done", status: "stopped", durationMs: Date.now() - (j.startedAt ?? Date.now()) });
+      } else if (j.state === "queued") {
+        Object.assign(j, { state: "done", status: "skipped" });
+      }
+    }
+    writeStatus(meta);
+  }
+  process.exit(exitCode);
+}
 
 function writeStatus(meta) {
   progress.updatedAt = Date.now();
@@ -357,21 +400,33 @@ async function main() {
       throw new Error(`job ${j.id}: no base URL`);
   }
   const parallel = args.parallel || meta.config.maxParallel || 3;
+  runMeta = meta;
   progress = {
     runId: meta.runId,
     scope: meta.scope.label,
     batch: path.basename(args.jobs, ".json"),
     state: "running",
+    pid: process.pid,
     startedAt: Date.now(),
     jobs: jobs.map((j) => ({ id: j.id, kind: j.kind, lane: j.lane || null, state: "queued" })),
   };
   writeStatus(meta);
+  const heartbeat = setInterval(() => writeStatus(meta), HEARTBEAT_MS);
+  for (const [signal, code] of [
+    ["SIGINT", 130],
+    ["SIGTERM", 143],
+    ["SIGHUP", 129],
+    ["SIGBREAK", 149],
+  ]) {
+    process.on(signal, () => stop(meta, signal, code));
+  }
   const queue = [...jobs];
   const records = [];
   const lane = async () => {
-    while (queue.length) records.push(await runOne(meta, queue.shift()));
+    while (queue.length && !stopping) records.push(await runOne(meta, queue.shift()));
   };
   await Promise.all(Array.from({ length: Math.min(parallel, jobs.length) }, lane));
+  clearInterval(heartbeat);
   progress.state = "done";
   writeStatus(meta);
   const summary = {
@@ -395,5 +450,6 @@ async function main() {
 
 main().catch((e) => {
   console.error(`run-workers: ${e.message}`);
+  if (runMeta) stop(runMeta, `error: ${e.message}`, 1);
   process.exit(1);
 });
