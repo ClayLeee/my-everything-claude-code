@@ -18,34 +18,16 @@
       "version": "0.3.1"
     },
     {
-      "name": "claylee-code-quality-agents",
-      "source": "./plugins/claylee-code-quality-agents",
-      "description": "Four sub-agents for on-demand code work: code-review, build-error-resolver, security-reviewer, refactor-cleaner.",
-      "version": "0.3.1"
-    },
-    {
       "name": "claylee-openspec",
       "source": "./plugins/claylee-openspec",
       "description": "OpenSpec workflow injection (no Superpowers docs; OpenSpec is the only document record). Conditionally injects workflow docs when project has openspec/ directory or .claude/openspec-enabled marker. Includes the retro-doc-sync, ship and backend-review skills.",
       "version": "0.6.0"
     },
     {
-      "name": "claylee-alien-defense",
-      "source": "./plugins/claylee-alien-defense",
-      "description": "Pixel-art pane mod: an alien lasers down the creatures each tool call brings; in OpenSpec projects the sky follows the change's stage from dawn to night and a boss appears at each stage change. Toggle with /alien.",
-      "version": "0.10.0"
-    },
-    {
       "name": "cicd-watch",
       "source": "./plugins/cicd-watch",
       "description": "Pane mod: watch GitLab projects' latest commit and pipeline progress live, with a watch list per workspace. /cicd add <project URL> to start.",
       "version": "0.2.3"
-    },
-    {
-      "name": "prompt-nav",
-      "source": "./plugins/prompt-nav",
-      "description": "Pane mod: search and jump to the prompts you sent, including ones sent while Claude was working, plus a band naming the prompt the transcript is at. Toggle with /prompts.",
-      "version": "0.1.3"
     }
   ]
 }

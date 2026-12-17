@@ -4,7 +4,7 @@ Personal Claude Code plugin — shared hooks, skills, commands, and agents for a
 
 ## Install
 
-This repo is a **Claude Code marketplace** with 7 plugins. Install only the ones you need.
+This repo is a **Claude Code marketplace** with 4 plugins. Install only the ones you need.
 
 ```bash
 # Add marketplace
@@ -13,11 +13,8 @@ This repo is a **Claude Code marketplace** with 7 plugins. Install only the ones
 # Install plugins individually (pick any subset)
 /plugin install claylee-core@my-everything-claude-code
 /plugin install claylee-e2e-testing@my-everything-claude-code
-/plugin install claylee-code-quality-agents@my-everything-claude-code
 /plugin install claylee-openspec@my-everything-claude-code
-/plugin install claylee-alien-defense@my-everything-claude-code
 /plugin install cicd-watch@my-everything-claude-code
-/plugin install prompt-nav@my-everything-claude-code
 ```
 
 ## Plugins
@@ -26,17 +23,14 @@ This repo is a **Claude Code marketplace** with 7 plugins. Install only the ones
 |---|---|---|
 | **claylee-core** | Behavioral contract rule + a Stop hook that flags `console.log` in git-changed files + a push-guard mod (opt-in per project) | Always — basic quality safety net |
 | **claylee-e2e-testing** | Playwright E2E skill + 7 `/e2e:*` commands (no hooks, on-demand only) | Writing Playwright E2E tests |
-| **claylee-code-quality-agents** | 4 sub-agents (code-review, build-error-resolver, security-reviewer, refactor-cleaner) | Want specialist agents for code review/cleanup |
 | **claylee-openspec** | OpenSpec workflow injection (conditional — only fires when project has `openspec/` dir or `.claude/openspec-enabled` marker) + `retro-doc-sync`, `ship` and `backend-review` skills | Working with OpenSpec-style projects |
-| **claylee-alien-defense** | Pixel-art pane: an alien lasers down a creature per tool call; in OpenSpec projects the sky runs dawn → night with the change's stage and a boss appears at each stage change. `/alien` toggles it | Want a game to watch while Claude works |
 | **cicd-watch** | Pane: the latest commit and pipeline progress of the GitLab projects you add with `/cicd add`. Give each project as its full URL (`https://host/group/project`, optional `@branch`) | Want to watch CI without leaving Claude Code |
-| **prompt-nav** | Pane to search and jump to the prompts you sent (ones sent while Claude was working too), and a band naming the prompt the transcript is at. `/prompts` toggles it | Long sessions where you scroll back to earlier asks |
 
 ## Structure
 
 ```
 .claude-plugin/
-└── marketplace.json              # Lists all 7 plugins
+└── marketplace.json              # Lists all 4 plugins
 plugins/
 ├── claylee-core/
 │   ├── .claude-plugin/plugin.json
@@ -48,9 +42,6 @@ plugins/
 │   ├── .claude-plugin/plugin.json
 │   ├── commands/e2e/             # 7 /e2e:* commands
 │   └── skills/e2e-testing/
-├── claylee-code-quality-agents/
-│   ├── .claude-plugin/plugin.json
-│   └── agents/                   # 4 agents
 ├── claylee-openspec/
 │   ├── .claude-plugin/plugin.json
 │   ├── hooks/hooks.json
@@ -59,18 +50,9 @@ plugins/
 │   ├── skills/retro-doc-sync/    # backfill specs/docs/tests for merged code
 │   ├── skills/ship/              # close out a task: align, archive, push-checks, commit, push
 │   └── skills/backend-review/    # frontend impact of a backend MR or new backend commits
-├── claylee-alien-defense/
-│   ├── .claude-plugin/plugin.json
-│   ├── hooks/                    # register.tsx, sim/, draw/, art/, shared/ (pixel engine, MIT)
-│   └── tests/                    # claude plugin test
-├── cicd-watch/
-│   ├── .claude-plugin/plugin.json  # userConfig: pollSeconds
-│   ├── hooks/                    # register.tsx, gitlab.ts
-│   ├── types/                    # $.state contract
-│   └── tests/
-└── prompt-nav/
-    ├── .claude-plugin/plugin.json
-    ├── hooks/                    # register.tsx, prompts.ts, transcript.py
+└── cicd-watch/
+    ├── .claude-plugin/plugin.json  # userConfig: pollSeconds
+    ├── hooks/                    # register.tsx, gitlab.ts
     ├── types/                    # $.state contract
     └── tests/
 ```
@@ -128,12 +110,6 @@ Injected into every session by a SessionStart hook (provided by **claylee-core**
 - **backend-review** — Report what a backend MR, branch or the backend's new commits mean for the frontend (contract changes, affected files and specs, problems in the backend change). Read-only. `watch` mode remembers the last commit seen, for `/loop 1h /backend-review watch`; the backend clone's path lives in the project's `.claude/backend-review.json`
 - **e2e-testing** — Playwright E2E testing patterns, POM examples, flaky test strategies, multi-role auth. Includes scaffold script (BasePage, config, auth, error-utils templates) and report generator script for automated markdown reports
 
-### Agents
-
-- **code-review** — Code quality review (duplicates, optimization, standards, comments, i18n)
-- **build-error-resolver** — Fix build/type errors with minimal changes, no refactoring
-- **security-reviewer** — Frontend security audit (XSS, auth, input validation, dependencies, secrets)
-- **refactor-cleaner** — Dead code detection, unused dependency removal, duplicate consolidation
 ### Commands
 
 - `/e2e:analyze` — Analyze page structure and build Semantic Element Table
@@ -258,5 +234,3 @@ pnpm test:e2e:report                                         # View HTML report
 ## Credits
 
 Hooks system adapted from [affaan-m/everything-claude-code](https://github.com/affaan-m/everything-claude-code) (MIT License).
-
-The pixel engine in `plugins/claylee-alien-defense/hooks/shared/` (bitmap, sprite, cells, colors, stage) comes from samurai-dojo in [theonly1me/claude-code-mods](https://github.com/theonly1me/claude-code-mods) (MIT License, Copyright (c) 2026 Atchyut); its license is kept beside it.
