@@ -45,7 +45,7 @@ export type Snapshot = {
 
 declare module "claude-code" {
   interface PluginState {
-    "cicd-watch": {
+    "claylee-cicd-watch": {
       projects: WatchedProject[];
       snaps: Record<string, Snapshot>;
       checkedAt: number;
