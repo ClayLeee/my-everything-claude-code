@@ -24,10 +24,16 @@
       "version": "0.6.0"
     },
     {
-      "name": "cicd-watch",
-      "source": "./plugins/cicd-watch",
+      "name": "claylee-cicd-watch",
+      "source": "./plugins/claylee-cicd-watch",
       "description": "Pane mod: watch GitLab projects' latest commit and pipeline progress live, with a watch list per workspace. /cicd add <project URL> to start.",
-      "version": "0.2.3"
+      "version": "0.3.0"
+    },
+    {
+      "name": "claylee-audit",
+      "source": "./plugins/claylee-audit",
+      "description": "Isolated audit of a whole Vue or React project or one merge request: parallel reviewers in restricted Claude sessions that see only the code, black-box Playwright flows with your own logins, a checker that reproduces findings, then a triaged report. /audit-progress pane shows the run live.",
+      "version": "0.1.0"
     }
   ]
 }
