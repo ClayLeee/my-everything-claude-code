@@ -6,7 +6,7 @@ import type { JobView, RunView } from "../types";
 const PANE = "claylee-audit";
 const PANE_COLUMNS = 46;
 const POLL_MS = 3000;
-const STALE_MS = 6 * 60 * 60 * 1000;
+const HEARTBEAT_STALE_MS = 45_000;
 const PRIMARY = "#89b4fa";
 const GREEN = "#a6e3a1";
 const YELLOW = "#f9e2af";
@@ -54,13 +54,35 @@ async function latest($: $): Promise<RunView | null> {
     const file = `${dir}/${name}/status.json`;
     if (!(await $.fs.exists(file))) continue;
     const parsed = JSON.parse(await $.fs.read(file)) as Omit<RunView, "dir" | "seenAt">;
-    return { ...parsed, dir: `${dir}/${name}`, seenAt: await $.clock.now() };
+    const now = await $.clock.now();
+    return settle({ ...parsed, dir: `${dir}/${name}`, seenAt: now }, now);
   }
   return null;
 }
 
-function isActive(r: RunView | null, now: number): boolean {
-  return Boolean(r && r.state === "running" && now - r.startedAt < STALE_MS);
+function settle(r: RunView, now: number): RunView {
+  if (r.state !== "running" || now - r.updatedAt <= HEARTBEAT_STALE_MS) return r;
+  return {
+    ...r,
+    state: "stopped",
+    stopReason: "runner not responding",
+    jobs: r.jobs.map((j) =>
+      j.state === "running"
+        ? {
+            ...j,
+            state: "done",
+            status: "stopped",
+            durationMs: r.updatedAt - (j.startedAt ?? r.updatedAt),
+          }
+        : j.state === "queued"
+          ? { ...j, state: "done", status: "skipped" }
+          : j,
+    ),
+  };
+}
+
+function isActive(r: RunView | null): boolean {
+  return r?.state === "running";
 }
 
 function counts(r: RunView) {
@@ -77,7 +99,7 @@ async function poll($: $) {
   }
   const now = await $.clock.now();
   const text = JSON.stringify(next && { ...next, seenAt: 0 });
-  const active = isActive(next, now);
+  const active = isActive(next);
   if (text !== lastText || active) {
     lastText = text;
     await update($, run, () => next);
@@ -100,12 +122,15 @@ function glyph(j: JobView, frame: number): string {
   if (j.state === "running") return SPIN[frame % SPIN.length]!;
   if (j.status === "ok") return "✓";
   if (j.status === "isolation-breach") return "⚠";
+  if (j.status === "stopped") return "■";
+  if (j.status === "skipped") return "–";
   return "✗";
 }
 
 function color(j: JobView): string {
   if (j.state === "queued") return DIM;
   if (j.state === "running") return YELLOW;
+  if (j.status === "skipped") return DIM;
   return j.status === "ok" ? GREEN : RED;
 }
 
@@ -117,6 +142,7 @@ function clock(ms: number): string {
 function detail(j: JobView, now: number): string {
   if (j.state === "queued") return "queued";
   if (j.state === "running") return clock(now - (j.startedAt ?? now));
+  if (j.status === "skipped") return "skipped";
   const label = j.status === "ok" ? `${j.items ?? 0} items` : (j.status ?? "done");
   return `${label} · ${clock(j.durationMs ?? 0)}`;
 }
@@ -188,7 +214,8 @@ export const register: Register = (on) => {
     const frame = Math.floor(now / POLL_MS);
     const w = Math.max(28, e.props.bodyColumns ?? PANE_COLUMNS);
     const c = counts(r);
-    const head = r.state === "running" ? "RUNNING" : "DONE";
+    const head = { running: "RUNNING", done: "DONE", stopped: "STOPPED" }[r.state];
+    const headColor = { running: YELLOW, done: GREEN, stopped: RED }[r.state];
 
     return (
       <Box flexDirection="column">
@@ -196,13 +223,18 @@ export const register: Register = (on) => {
           <Text color={PRIMARY} bold>
             {clip(`AUDIT · ${r.scope}`, w - 10)}
           </Text>
-          <Text color={r.state === "running" ? YELLOW : GREEN} bold>
+          <Text color={headColor} bold>
             {head}
           </Text>
         </Box>
         <Text color={DIM} wrap="truncate-end">
           {`${r.batch} · ${c.running} running · ${c.done} done · ${c.queued} queued`}
         </Text>
+        {r.state === "stopped" && r.stopReason && (
+          <Text color={RED} wrap="truncate-end">
+            {`stopped: ${r.stopReason}`}
+          </Text>
+        )}
         {r.jobs.map((j) => {
           const right = detail(j, now);
           return (

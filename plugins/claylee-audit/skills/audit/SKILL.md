@@ -106,7 +106,7 @@ The anonymous job has no `storageState`. In a change review, `routes` are the pa
 node "$SKILL/scripts/run-workers.mjs" --run-dir "<runDir>" --jobs jobs-review.json
 ```
 
-Run it in the background and wait for it to finish; do not poll. Flow workers open browser windows the user can watch. The progress pane opened when this skill started; the user toggles it with `/audit-progress`.
+Run it in the background and wait for it to finish; do not poll. Flow workers open browser windows the user can watch. The progress pane opened when this skill started; the user toggles it with `/audit-progress`. If the pane shows STOPPED, the runner was interrupted: jobs marked `stopped` or `skipped` have no findings, so rerun them in a new jobs file rather than reporting the batch as complete.
 
 Afterwards read `<runDir>/summary-jobs-review.json` and each `<runDir>/findings/<id>.json` (`status`, `isolation`, `output`). `isolation-breach` results are excluded and reported. Offer one rerun for `error`, `timeout` or `unparsed` jobs through a new jobs file holding only those.
 

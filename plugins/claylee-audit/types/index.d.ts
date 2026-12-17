@@ -14,7 +14,9 @@ export type RunView = {
   runId: string;
   scope: string;
   batch: string;
-  state: "running" | "done";
+  state: "running" | "done" | "stopped";
+  stopReason?: string;
+  pid?: number;
   startedAt: number;
   updatedAt: number;
   jobs: JobView[];
