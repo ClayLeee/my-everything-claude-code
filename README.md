@@ -116,7 +116,7 @@ Injected into every session by a SessionStart hook (provided by **claylee-core**
 Provided by **claylee-core**, called as `claylee-core:<name>`:
 
 - **implementer** (Sonnet) — implements one piece whose behaviour is already decided, test first, touching only the files in its brief; no git history operations
-- **verifier** (Sonnet) — runs the commands it is given or checks a stated claim, and reports failures and evidence verbatim; cannot edit files
+- **verifier** (Sonnet) — runs the commands it is given or checks a stated claim, and reports failures and evidence verbatim; its edit tools are removed and its instructions forbid shell writes
 
 `/e2e:*` commands that build or run tests (`analyze`, `create`, `maintain`, `remote`, `run`, and `/e2e:record`'s Phase 2) run on Sonnet; `/e2e:plan` keeps the session's model. Audit review lanes run on Opus, checkers and flows on Sonnet.
 
