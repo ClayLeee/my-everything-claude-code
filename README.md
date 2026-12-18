@@ -80,20 +80,19 @@ plugins/
 │  │        Code          │    │                                          │   │
 │  └──────────────────────┘    └──────────────────────────────────────────┘   │
 └─────────────────────────────────────────────────────────────────────────────┘
-         │              │              │              │             │
-    need quality    build broken  security concern  cleanup     need E2E
-         ▼              ▼              ▼              ▼             ▼
-   ┌──────────┐  ┌────────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐
-   │  code-   │  │  build-    │  │security- │  │ refactor-│  │  /e2e:*  │
-   │  review  │  │  error-    │  │ reviewer │  │  cleaner │  │ commands │
-   │  agent   │  │  resolver  │  │  agent   │  │  agent   │  │          │
-   └────┬─────┘  └─────┬──────┘  └────┬─────┘  └────┬─────┘  └────┬─────┘
-        └───────────────┴──────────────┴─────────────┴─────────────┘
-                                       │ (back to Development Loop)
-                                       ▼
-                           ┌──────────────────────┐
-                           │  git commit + push   │
-                           └──────────────────────┘
+         │                │                 │                │
+   broad search     decided piece    tests / claims      need E2E
+         ▼                ▼                 ▼                ▼
+   ┌───────────┐   ┌─────────────┐   ┌─────────────┐   ┌───────────┐
+   │  Explore  │   │ implementer │   │  verifier   │   │  /e2e:*   │
+   │  (Haiku)  │   │  (Sonnet)   │   │  (Sonnet)   │   │ (Sonnet)  │
+   └─────┬─────┘   └──────┬──────┘   └──────┬──────┘   └─────┬─────┘
+         └────────────────┴────────┬────────┴────────────────┘
+                                   │ summaries back to the main session,
+                                   ▼ which reviews them and signs off
+                        ┌──────────────────────┐
+                        │  git commit + push   │
+                        └──────────────────────┘
 ```
 
 ## What's Included
@@ -102,6 +101,8 @@ plugins/
 
 | Event | Hook | Description |
 |-------|------|-------------|
+| SessionStart | behavioral contract (claylee-core) | Inject `rules/behavioral-contract.md`, model-routing table included |
+| SessionStart | OpenSpec workflow (claylee-openspec) | Inject the workflow summary when the project has `openspec/` or `.claude/openspec-enabled` |
 | Stop | global console.log check | Scan all git-changed files |
 | tool.call (mod) | push guard | Deny `git push` until the checks in `.claude/push-checks.json` passed on the pushed tree; `/push-checks` shows status, `/push-checks run` runs them |
 
@@ -116,7 +117,7 @@ Injected into every session by a SessionStart hook (provided by **claylee-core**
 Provided by **claylee-core**, called as `claylee-core:<name>`:
 
 - **implementer** (Sonnet) — implements one piece whose behaviour is already decided, test first, touching only the files in its brief; no git history operations
-- **verifier** (Sonnet) — runs the commands it is given or checks a stated claim, and reports failures and evidence verbatim; its edit tools are removed and its instructions forbid shell writes
+- **verifier** (Sonnet) — runs the commands it is given or checks a stated claim, and reports failures and evidence verbatim, from unpiped output so the exit code is the command's own; its edit tools are removed and its instructions forbid shell writes
 
 `/e2e:*` commands that build or run tests (`analyze`, `create`, `maintain`, `remote`, `run`, and `/e2e:record`'s Phase 2) run on Sonnet; `/e2e:plan` keeps the session's model. Audit review lanes run on Opus, checkers and flows on Sonnet.
 
