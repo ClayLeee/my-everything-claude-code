@@ -8,7 +8,7 @@
  *
  * Claude Code caps a hook's additionalContext at 10,000 characters and hands
  * the model only a 2,000-character preview of anything longer; the contract
- * is ~1.5 KB, and the script warns on stderr if it ever grows past the cap.
+ * is ~2.7 KB, and the script warns on stderr if it ever grows past the cap.
  *
  * Never throws: on any error the stdin JSON is echoed back unchanged.
  */

@@ -53,7 +53,7 @@ Read `<project>/.claude/audit.json` if it exists:
 }
 ```
 
-All fields are optional. `exclude` drops more paths from the copy; `keep` saves paths the export would strip, for a project whose `.md` files are source (a VitePress or Docusaurus site); `checkerCommands` replaces the detected test and type-check commands (each one a command prefix the checker may run). `baseUrl` is needed only for lane g: if it is missing and lane g runs, ask the user for it, then write the file. The file is per machine: make sure `.claude/audit.json` is ignored by git (`git check-ignore`), and add it to `.git/info/exclude` if not.
+All fields are optional. Each job kind has its own model: review lanes run on `opus` (finding non-obvious problems), checkers and flows on `sonnet` (reproducing a stated finding, driving the browser); a job's own `model` wins, then `model` here, which overrides every kind. `exclude` drops more paths from the copy; `keep` saves paths the export would strip, for a project whose `.md` files are source (a VitePress or Docusaurus site); `checkerCommands` replaces the detected test and type-check commands (each one a command prefix the checker may run). `baseUrl` is needed only for lane g: if it is missing and lane g runs, ask the user for it, then write the file. The file is per machine: make sure `.claude/audit.json` is ignored by git (`git check-ignore`), and add it to `.git/info/exclude` if not.
 
 ## 2. Export the clean copy
 

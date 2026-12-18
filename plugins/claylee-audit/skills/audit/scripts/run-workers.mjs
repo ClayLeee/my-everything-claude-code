@@ -12,6 +12,7 @@ const TOOLS = {
   check: ["Read", "Grep", "Glob", "Write", "Edit", "Bash"],
   flow: [],
 };
+const KIND_MODEL = { review: "opus", check: "sonnet", flow: "sonnet" };
 const SUSPICIOUS = [
   /homedir\s*\(/,
   /process\.env\.(HOME|USERPROFILE|APPDATA)/,
@@ -138,7 +139,7 @@ function cliArgs(meta, job) {
     "--permission-mode",
     "dontAsk",
   ];
-  const model = job.model || meta.config.model;
+  const model = job.model || meta.config.model || KIND_MODEL[job.kind];
   if (model) args.push("--model", model);
   args.push("--tools", TOOLS[job.kind].join(","));
   const allowed = [...TOOLS[job.kind].filter((t) => t !== "Bash")];
