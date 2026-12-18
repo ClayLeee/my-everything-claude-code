@@ -3,6 +3,7 @@ name: "e2e:analyze"
 description: "Analyze page structure and build Semantic Element Table for E2E testing"
 argument-hint: "[page_path]"
 context: fork
+model: sonnet
 ---
 
 # E2E Analyze — Page Structure Analysis

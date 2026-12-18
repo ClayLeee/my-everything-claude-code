@@ -2,6 +2,7 @@
 name: "e2e:maintain"
 description: "Incrementally update E2E tests based on code changes or verbal descriptions, run tests, and generate reports"
 context: fork
+model: sonnet
 ---
 
 # E2E Maintain — Incremental Update + Execute + Report

@@ -8,20 +8,20 @@
     {
       "name": "claylee-core",
       "source": "./plugins/claylee-core",
-      "description": "Behavioral contract injected at SessionStart + a Stop hook that flags console.log in git-changed files + a push-guard mod for projects with .claude/push-checks.json",
-      "version": "0.6.0"
+      "description": "Behavioral contract with model routing injected at SessionStart + implementer and verifier agents (Sonnet) + a Stop hook that flags console.log in git-changed files + a push-guard mod for projects with .claude/push-checks.json",
+      "version": "0.7.0"
     },
     {
       "name": "claylee-e2e-testing",
       "source": "./plugins/claylee-e2e-testing",
       "description": "Playwright E2E testing skill with Page Object Model patterns, configuration templates, and 7 /e2e:* commands (analyze, plan, create, maintain, run, remote, record).",
-      "version": "0.3.1"
+      "version": "0.4.0"
     },
     {
       "name": "claylee-openspec",
       "source": "./plugins/claylee-openspec",
       "description": "OpenSpec workflow injection (no Superpowers docs; OpenSpec is the only document record). Conditionally injects workflow docs when project has openspec/ directory or .claude/openspec-enabled marker. Includes the retro-doc-sync, ship and backend-review skills.",
-      "version": "0.6.0"
+      "version": "0.6.1"
     },
     {
       "name": "claylee-cicd-watch",
@@ -33,7 +33,7 @@
       "name": "claylee-audit",
       "source": "./plugins/claylee-audit",
       "description": "Isolated audit of a whole Vue or React project or one merge request: parallel reviewers in restricted Claude sessions that see only the code, black-box Playwright flows with your own logins, a checker that reproduces findings, then a triaged report. /audit-progress pane shows the run live.",
-      "version": "0.1.4"
+      "version": "0.1.5"
     }
   ]
 }

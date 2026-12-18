@@ -2,6 +2,7 @@
 name: "e2e:create"
 description: "Create POM + spec from coverage plan, run tests, and generate dual reports"
 context: fork
+model: sonnet
 ---
 
 # E2E Create — Build Tests + Execute + Report

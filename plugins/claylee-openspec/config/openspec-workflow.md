@@ -179,7 +179,7 @@ Write down what Phase 1 decided with the user. Do not re-derive design decisions
 
 **Path applicability:** Iron Law and TDD loop apply to paths code-only / new-feature / spec-patch / spec-rewrite. Track progress via failing test → passing test transitions (and the session's todo list); a spec-patch marks its change's `tasks.md` in Phase 5. **retro-doc inverts the Iron Law** (code already exists; tests serve to characterize, not drive) and uses Phase D-4 (Test backfill) instead of standard Phase 4 — see retro-doc section below.
 
-**Dispatch:** when the work splits into mostly independent pieces (no shared state, no sequential dependencies), use `superpowers:dispatching-parallel-agents`, one subagent per independent cluster, and synthesize all subagent reports before Phase 5. Otherwise implement inline. Judge independence by the code each piece touches, not by `tasks.md` milestones (one milestone may need several pieces).
+**Dispatch:** when the work splits into mostly independent pieces (no shared state, no sequential dependencies), use `superpowers:dispatching-parallel-agents`, one subagent per independent cluster (`claylee-core:implementer`, Sonnet, when claylee-core is installed; otherwise a general-purpose agent with `model: "sonnet"`), and synthesize all subagent reports before Phase 5. Otherwise implement inline. Judge independence by the code each piece touches, not by `tasks.md` milestones (one milestone may need several pieces).
 
 | Step | What happens |
 |------|--------------|

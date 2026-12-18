@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 **my-everything-claude-code** is a Claude Code **marketplace** containing 5 separately-installable plugins. It is NOT a typical application — it is a plugin distribution repository.
 
 The 5 plugins:
-- **claylee-core** — behavioral contract rule + console.log check + push-guard mod
+- **claylee-core** — behavioral contract rule (with model routing) + `implementer`/`verifier` agents + console.log check + push-guard mod
 - **claylee-e2e-testing** — Playwright E2E skill + `/e2e:*` commands
 - **claylee-openspec** — OpenSpec workflow injection (conditional on `openspec/` dir) + `retro-doc-sync`, `ship` and `backend-review` skills
 - **claylee-cicd-watch** — GitLab commit + pipeline pane mod (`/cicd`)
@@ -94,7 +94,15 @@ Conventional Commits format. AI-assisted commits end with the `Co-Authored-By` l
 ### Rules (in `claylee-core`)
 
 Injected into every session by the plugin's SessionStart hook (a plugin's `rules/` directory is not loaded by Claude Code on its own):
-- **behavioral-contract** — 5 behavioral norms (Simplicity First, Surgical Changes, Surface Conflicts, Read before Write, Fail Loud) adapted from Karpathy's CLAUDE.md template
+- **behavioral-contract** — 5 behavioral norms (Simplicity First, Surgical Changes, Surface Conflicts, Read before Write, Fail Loud) adapted from Karpathy's CLAUDE.md template, followed by a **Model routing** table (not a numbered rule): which work stays with the main session, which goes to the built-in `Explore` with `model: "haiku"`, and which to the two agents below. It is the single place the routing is stated; other docs point at the agents, not at the table
+
+### Agents (in `claylee-core`)
+
+Plugin agents under `plugins/claylee-core/agents/`, addressed as `claylee-core:<name>`. Plugin agents cannot set `hooks`, `mcpServers` or `permissionMode`, so neither does; they leave `tools` unset to inherit the session's tools (lean-ctx where installed, native tools otherwise):
+- **implementer** (`model: sonnet`) — one decided piece: failing test first, minimum code, only the files in its brief, no git history operations; reports changed files, test counts and anything left open. The OpenSpec workflow's Phase 4 dispatch names it
+- **verifier** (`model: sonnet`, `disallowedTools` the editing tools) — runs given commands or checks a stated claim; reports verbatim failures or file:line evidence, never fixes
+
+Model choice elsewhere: `/e2e:analyze|create|maintain|remote|run` carry `model: sonnet` in frontmatter and `/e2e:record` spawns its Phase 2 as a general-purpose agent with `model: "sonnet"` (a `fork` agent ignores `model`); `/e2e:plan` keeps the session's model. `claylee-audit`'s `run-workers.mjs` defaults each job kind (`KIND_MODEL`: review `opus`, check and flow `sonnet`), overridden by `audit.json`'s `model` and then a job's own `model`
 
 ### Skills
 

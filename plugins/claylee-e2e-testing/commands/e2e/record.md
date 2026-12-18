@@ -12,7 +12,7 @@ All output must be in **繁體中文**. `$SKILL_DIR` below is `${CLAUDE_PLUGIN_R
 
 **Two-phase design:**
 - **Phase 1 (inline):** Launch codegen → read results → ask user for supplementary interactions → produce recording artifact
-- **Phase 2 (fork subagent via Agent tool):** Auto-assignment + locator transform + code generation + execute + report
+- **Phase 2 (Sonnet subagent via Agent tool):** Auto-assignment + locator transform + code generation + execute + report
 
 ---
 
@@ -139,7 +139,7 @@ Write `playwright/{page-name}/recording-log.md` with:
 
 **Step 6c: Spawn Phase 2 subagent**
 
-Use the **Agent tool** to spawn a fork subagent with the following prompt. Include:
+Use the **Agent tool** to spawn a general-purpose subagent with `model: "sonnet"` (not `fork`, which ignores `model`; the prompt below carries everything it needs). Include:
 - Path to `recording-log.md`
 - The skill directory path (`$SKILL_DIR`, for reference loading)
 - Mode (local/remote)
@@ -147,7 +147,7 @@ Use the **Agent tool** to spawn a fork subagent with the following prompt. Inclu
 
 ---
 
-## Phase 2: Code Generation (fork subagent via Agent tool)
+## Phase 2: Code Generation (Sonnet subagent via Agent tool)
 
 Read from `$SKILL_DIR/references/`:
 - `recording-patterns.md` — codegen workflow, locator transform rules, code gen templates

@@ -3,6 +3,7 @@ name: "e2e:remote"
 description: "E2E test a remote URL — scaffold, explore via MCP, create tests, and generate reports"
 argument-hint: "[target_url]"
 context: fork
+model: sonnet
 ---
 
 # E2E Remote — Remote URL Testing + Report

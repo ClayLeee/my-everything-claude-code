@@ -22,7 +22,7 @@ This repo is a **Claude Code marketplace** with 5 plugins. Install only the ones
 
 | Plugin | What it provides | When to install |
 |---|---|---|
-| **claylee-core** | Behavioral contract rule + a Stop hook that flags `console.log` in git-changed files + a push-guard mod (opt-in per project) | Always — basic quality safety net |
+| **claylee-core** | Behavioral contract rule (with a model-routing table) + `implementer` and `verifier` agents on Sonnet + a Stop hook that flags `console.log` in git-changed files + a push-guard mod (opt-in per project) | Always — basic quality safety net |
 | **claylee-e2e-testing** | Playwright E2E skill + 7 `/e2e:*` commands (no hooks, on-demand only) | Writing Playwright E2E tests |
 | **claylee-openspec** | OpenSpec workflow injection (conditional — only fires when project has `openspec/` dir or `.claude/openspec-enabled` marker) + `retro-doc-sync`, `ship` and `backend-review` skills | Working with OpenSpec-style projects |
 | **claylee-cicd-watch** | Pane: the latest commit and pipeline progress of the GitLab projects you add with `/cicd add`. Give each project as its full URL (`https://host/group/project`, optional `@branch`) | Want to watch CI without leaving Claude Code |
@@ -36,6 +36,7 @@ This repo is a **Claude Code marketplace** with 5 plugins. Install only the ones
 plugins/
 ├── claylee-core/
 │   ├── .claude-plugin/plugin.json
+│   ├── agents/                   # implementer, verifier (Sonnet)
 │   ├── hooks/hooks.json          # SessionStart + Stop hooks, push-guard.ts module
 │   ├── rules/behavioral-contract.md
 │   ├── scripts/hooks/            # behavioral-contract injector, console.log check
@@ -108,7 +109,16 @@ plugins/
 
 Injected into every session by a SessionStart hook (provided by **claylee-core**; a plugin's `rules/` directory is not loaded by Claude Code on its own):
 
-- **behavioral-contract** — 5 behavioral norms (Simplicity First, Surgical Changes, Surface Conflicts, Read before Write, Fail Loud) adapted from Karpathy's CLAUDE.md template
+- **behavioral-contract** — 5 behavioral norms (Simplicity First, Surgical Changes, Surface Conflicts, Read before Write, Fail Loud) adapted from Karpathy's CLAUDE.md template, plus a model-routing table: judgment stays with the main session, broad searches go to the built-in `Explore` on Haiku, decided implementation to `implementer` and test runs and claim checks to `verifier`
+
+### Agents
+
+Provided by **claylee-core**, called as `claylee-core:<name>`:
+
+- **implementer** (Sonnet) — implements one piece whose behaviour is already decided, test first, touching only the files in its brief; no git history operations
+- **verifier** (Sonnet) — runs the commands it is given or checks a stated claim, and reports failures and evidence verbatim; cannot edit files
+
+`/e2e:*` commands that build or run tests (`analyze`, `create`, `maintain`, `remote`, `run`, and `/e2e:record`'s Phase 2) run on Sonnet; `/e2e:plan` keeps the session's model. Audit review lanes run on Opus, checkers and flows on Sonnet.
 
 ### Skills
 

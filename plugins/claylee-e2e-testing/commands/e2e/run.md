@@ -3,6 +3,7 @@ name: "e2e:run"
 description: "Run existing E2E tests with error classification and dual reports"
 argument-hint: "[spec_path]"
 context: fork
+model: sonnet
 allowed-tools: Read, Bash, Glob, Grep, Write
 ---
 

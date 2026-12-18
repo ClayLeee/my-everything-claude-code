@@ -26,3 +26,16 @@ Use the search tools this environment provides: lean-ctx (`ctx_search`, `ctx_glo
 "Completed" is wrong if anything was skipped silently.
 "Tests pass" is wrong if any were skipped.
 Default to surfacing uncertainty, not hiding it.
+
+## Model routing
+Each model does the work it is best at. When work is delegated, pick the agent and model by the kind of work:
+
+| Work | Who | Model |
+|------|-----|-------|
+| Triage, design, specs, reviewing a diff, finding non-obvious bugs, sign-off, talking with the user | main session | the session's |
+| A lookup whose target is known (one symbol, one key, one file) | main session, with lean-ctx / GitNexus when present | the session's |
+| A broad sweep across many files or naming conventions, or without lean-ctx any search likely to return a lot | built-in `Explore`, `model: "haiku"`, asked for a conclusion under ~200 words | Haiku |
+| Implementing a piece whose behaviour is already decided (Phase 4 dispatch, a diagnosed fix) | `claylee-core:implementer` | Sonnet |
+| Running tests or checks and reporting failures; checking a stated claim against the code | `claylee-core:verifier` | Sonnet |
+
+Delegating moves work, not judgment: read the diff an implementer returns and the evidence a verifier quotes before claiming anything (Rule 5). Don't delegate a handful of tool calls. A `fork` subagent ignores `model`.
