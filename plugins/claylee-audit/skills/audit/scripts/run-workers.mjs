@@ -361,7 +361,11 @@ function stop(meta, reason, exitCode) {
     progress.stopReason = reason;
     for (const j of progress.jobs) {
       if (j.state === "running") {
-        Object.assign(j, { state: "done", status: "stopped", durationMs: Date.now() - (j.startedAt ?? Date.now()) });
+        Object.assign(j, {
+          state: "done",
+          status: "stopped",
+          durationMs: Date.now() - (j.startedAt ?? Date.now()),
+        });
       } else if (j.state === "queued") {
         Object.assign(j, { state: "done", status: "skipped" });
       }
@@ -375,8 +379,27 @@ function writeStatus(meta) {
   progress.updatedAt = Date.now();
   progress.totalCostUsd = progress.jobs.reduce((s, j) => s + (j.costUsd || 0), 0);
   const file = path.join(meta.runDir, "status.json");
-  fs.writeFileSync(`${file}.tmp`, JSON.stringify(progress, null, 2));
-  fs.renameSync(`${file}.tmp`, file);
+  const body = JSON.stringify(progress, null, 2);
+  try {
+    fs.writeFileSync(`${file}.tmp`, body);
+    fs.renameSync(`${file}.tmp`, file);
+  } catch {
+    try {
+      fs.writeFileSync(file, body);
+    } catch {}
+  }
+}
+
+function currentBaseUrl(meta) {
+  if (meta.config.baseUrl || !meta.repo) return meta.config.baseUrl;
+  try {
+    const config = JSON.parse(
+      fs.readFileSync(path.join(meta.repo, ".claude", "audit.json"), "utf8"),
+    );
+    return config.baseUrl || null;
+  } catch {
+    return null;
+  }
 }
 
 function setJob(meta, id, patch) {
@@ -390,6 +413,7 @@ function setJob(meta, id, patch) {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const meta = JSON.parse(fs.readFileSync(path.join(args.run, "meta.json"), "utf8"));
+  meta.config.baseUrl = currentBaseUrl(meta);
   const jobs = JSON.parse(fs.readFileSync(path.resolve(args.run, args.jobs), "utf8"));
   const ids = new Set();
   for (const j of jobs) {
