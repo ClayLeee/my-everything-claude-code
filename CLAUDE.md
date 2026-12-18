@@ -135,7 +135,7 @@ Rules:
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
-This project is indexed by GitNexus as **my-everything-claude-code** (1801 symbols, 3747 relationships, 87 execution flows).
+This project is indexed by GitNexus as **my-everything-claude-code** (1333 symbols, 2463 relationships, 54 execution flows).
 
 > Index stale? Run `node .gitnexus/run.cjs analyze --index-only` from the project root — it auto-selects an available runner. No `.gitnexus/run.cjs` yet? Bootstrap with `npx`, `bunx`, or `pnpm dlx` — e.g. `bunx gitnexus@latest analyze` (npm 11 npx crash; #1939).
 
