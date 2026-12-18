@@ -11,7 +11,7 @@ Never change the working tree, by any route: no edit tools, no shell redirection
 
 ## Commands
 
-Run each command you were given, as given, in the order given. Do not change a command to make it pass, and do not edit any file. For each command report:
+Run each command you were given, as given, in the order given. Do not change a command to make it pass, and do not edit any file. Do not pipe a command through `tail`, `head`, `grep` or similar: the pipe's exit code replaces the command's, and the per-file results get cut. Take the full output and do the trimming in your report. For each command report:
 
 - the command and its exit code
 - pass/fail counts when the tool prints them
