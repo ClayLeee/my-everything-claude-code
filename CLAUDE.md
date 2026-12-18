@@ -100,7 +100,7 @@ Injected into every session by the plugin's SessionStart hook (a plugin's `rules
 
 Plugin agents under `plugins/claylee-core/agents/`, addressed as `claylee-core:<name>`. Plugin agents cannot set `hooks`, `mcpServers` or `permissionMode`, so neither does; they leave `tools` unset to inherit the session's tools (lean-ctx where installed, native tools otherwise):
 - **implementer** (`model: sonnet`) — one decided piece: failing test first, minimum code, only the files in its brief, no git history operations; reports changed files, test counts and anything left open. The OpenSpec workflow's Phase 4 dispatch names it
-- **verifier** (`model: sonnet`, `disallowedTools` the editing tools) — runs given commands or checks a stated claim; reports verbatim failures or file:line evidence, never fixes
+- **verifier** (`model: sonnet`, `disallowedTools` the editing tools) — runs given commands or checks a stated claim; reports verbatim failures or file:line evidence, never fixes. Bash stays so it can run commands, so its no-shell-write rule is enforced by its instructions only
 
 Model choice elsewhere: `/e2e:analyze|create|maintain|remote|run` carry `model: sonnet` in frontmatter and `/e2e:record` spawns its Phase 2 as a general-purpose agent with `model: "sonnet"` (a `fork` agent ignores `model`); `/e2e:plan` keeps the session's model. `claylee-audit`'s `run-workers.mjs` defaults each job kind (`KIND_MODEL`: review `opus`, check and flow `sonnet`), overridden by `audit.json`'s `model` and then a job's own `model`
 
