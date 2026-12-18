@@ -88,17 +88,39 @@ Skip when lane g is off or this session has no Playwright MCP tools (say so).
 
 1. Find which roles the site distinguishes from the project's router guards and role checks (you may read the project for this: it is routing, not reviewing). Always include an anonymous visitor.
 2. Confirm the base URL and the role list with the user in one message. Never run against production unless the user says so for this run.
-3. For each role:
+3. Read how the site keeps a session before saving any (routing, not reviewing): an idle sign-out timer (a last-activity time in `localStorage` signs a stale saved session out on load), and where the active role or profile lives. A saved session holds cookies and `localStorage`, not `sessionStorage`.
+4. Put the flow jobs in their own file, `jobs-flow.json`, and sign in only when it is about to run: a session saved before a long review batch is often expired by the time its flow starts. For each role:
    - `browser_navigate` to the base URL, then ask the user: 「請在開啟的瀏覽器登入〈角色〉的帳號，完成後回覆我」. Wait for the reply. Never type credentials yourself.
-   - Save the session with `browser_run_code_unsafe`: `async (page) => { await page.context().storageState({ path: "<runDir>/logins/<role>.json" }); }`
-   - Clear it before the next role: `async (page) => { await page.context().clearCookies(); await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }); }`
-4. Add one flow job per role to `jobs-review.json`:
+   - Save the session with `browser_run_code_unsafe`, keeping only the site's host and its sign-in provider's host (the browser profile may hold the user's other sites, which must not reach a worker). The fresh context also proves the saved session still signs in:
+
+     ```js
+     async (page) => {
+       const hosts = ["<site host>", "<sign-in host>"];
+       const mine = (h) => hosts.some((x) => h === x || h.endsWith("." + x));
+       const s = await page.context().storageState();
+       s.cookies = s.cookies.filter((c) => mine(c.domain.replace(/^\./, "")));
+       s.origins = s.origins.filter((o) => mine(new URL(o.origin).hostname));
+       const ctx = await page.context().browser().newContext({ storageState: s });
+       await ctx.storageState({ path: "<runDir>/logins/<role>.json" });
+       const p = await ctx.newPage();
+       await p.goto("<a page only this role can open>");
+       await p.waitForTimeout(5000);
+       const url = p.url();
+       await ctx.close();
+       return url;
+     }
+     ```
+
+     If the returned URL is a sign-in page, the session does not survive being saved: tell the user and drop that role's job.
+   - Clear only those hosts before the next role, never the whole browser: `async (page) => { for (const domain of ["<site host>", "<sign-in host>"]) await page.context().clearCookies({ domain }); await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }); }`
+   - One account that holds several roles needs one saved session, not one per role, when the role is picked in the site: give each role's job the same `storageState` and say in its `notes` which page switches the role (a routing fact), since a role kept in `sessionStorage` is not carried.
+5. One flow job per role:
 
 ```json
 { "id": "g-admin", "kind": "flow", "role": "administrator account", "persona": "a busy back-office admin processing orders", "storageState": "logins/admin.json", "routes": ["/admin/orders", "/admin/users"] }
 ```
 
-The anonymous job has no `storageState`. In a change review, `routes` are the pages the changed files render. A saved session holds cookies and `localStorage`, not `sessionStorage`; if a flow worker reports a login wall for a role it had a session for, tell the user the site keeps its session where a saved state cannot carry it.
+The anonymous job has no `storageState`. In a change review, `routes` are the pages the changed files render. Run `jobs-flow.json` (step 5) as soon as the last role is saved; if a flow worker still reports a login wall for a role it had a session for, tell the user the site keeps its session where a saved state cannot carry it.
 
 ## 5. Run
 
@@ -106,7 +128,7 @@ The anonymous job has no `storageState`. In a change review, `routes` are the pa
 node "$SKILL/scripts/run-workers.mjs" --run-dir "<runDir>" --jobs jobs-review.json
 ```
 
-Run it in the background and wait for it to finish; do not poll. Flow workers open browser windows the user can watch. The progress pane opened when this skill started; the user toggles it with `/audit-progress`. If the pane shows STOPPED, the runner was interrupted: jobs marked `stopped` or `skipped` have no findings, so rerun them in a new jobs file rather than reporting the batch as complete.
+Run it in the background and wait for it to finish; do not poll. Run `jobs-flow.json` the same way right after its sign-ins (step 4), alongside the review batch if that is still going. Flow workers open browser windows the user can watch. The progress pane opened when this skill started; the user toggles it with `/audit-progress`. If the pane shows STOPPED, the runner was interrupted: jobs marked `stopped` or `skipped` have no findings, so rerun them in a new jobs file rather than reporting the batch as complete.
 
 Afterwards read `<runDir>/summary-jobs-review.json` and each `<runDir>/findings/<id>.json` (`status`, `isolation`, `output`). `isolation-breach` results are excluded and reported. Offer one rerun for `error`, `timeout` or `unparsed` jobs through a new jobs file holding only those.
 
